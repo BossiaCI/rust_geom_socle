@@ -4,7 +4,7 @@
 
 Um núcleo geométrico escrito em Rust (`geom`) e as aplicações construídas sobre ele: uma **aplicação de mapas** vetoriais, um **SIG para África** e um **modelador 3D a nD**. Este repositório contém a **edição comunitária**.
 
-> Estado: configuração inicial (marco J0). Ainda nada está utilizável.
+> Estado: configuração inicial (marco J0). Ainda nada está utilizável, exceto o teste gráfico [`apps/demos/hello-wgpu`](apps/demos/hello-wgpu/README.md) (desktop, Android, Web).
 
 ## Organização
 

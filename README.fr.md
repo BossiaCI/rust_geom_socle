@@ -4,7 +4,7 @@
 
 Un noyau géométrique écrit en Rust (`geom`), et les applications construites dessus : une **application de cartes** vectorielles, un **SIG pour l'Afrique** et un **modeleur 3D à nD**. Ce dépôt contient l'**édition communautaire**.
 
-> État : mise en place (jalon J0). Rien n'est encore utilisable.
+> État : mise en place (jalon J0). Rien n'est encore utilisable, sauf le test graphique [`apps/demos/hello-wgpu`](apps/demos/hello-wgpu/README.md) (desktop, Android, Web).
 
 ## Organisation
 

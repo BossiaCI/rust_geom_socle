@@ -1,5 +1,6 @@
 # CI for the platform and applications (PLAN-GLOBAL.md §2.3).
-# Android (cargo ndk) and Web (trunk) targets come with the "hello wgpu".
+# Desktop checks and golden-image tests (software Vulkan), Android APK and Web build of the
+# G0 smoke test (apps/demos/hello-wgpu).
 name: apps-ci
 
 on:
@@ -11,6 +12,7 @@ on:
       - "rust-toolchain.toml"
       - "rustfmt.toml"
       - "deny.toml"
+      - "scripts/android-apk.sh"
       - ".github/workflows/apps-ci.yml"
   # Every PR runs the full CI, so required status checks always report.
   pull_request:
@@ -48,9 +50,74 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
+      # Software Vulkan (lavapipe): the offscreen rendering tests run for real, without a GPU.
+      - name: Install lavapipe
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo nextest run --workspace
+      - name: Tests (golden images required)
+        run: cargo nextest run --workspace
+        env:
+          PLAT_RENDER_REQUIRE_GPU: "1"
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+          components: clippy
+          targets: aarch64-linux-android, armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps
+          key: android
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+      - name: Use the runner's NDK
+        run: echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - run: cargo ndk -t arm64-v8a clippy -p hello-wgpu -- -D warnings
+      - name: Build native libraries (arm64-v8a, armeabi-v7a)
+        run: cargo ndk -t arm64-v8a -t armeabi-v7a -o target/jniLibs build -p hello-wgpu --lib --release
+      - name: Package APK
+        run: ../scripts/android-apk.sh demos/hello-wgpu/android/AndroidManifest.xml target/jniLibs target/apk/hello-wgpu.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hello-wgpu-apk
+          path: apps/target/apk/hello-wgpu.apk
+          retention-days: 14
+
+  web:
+    name: Web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+          components: clippy
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps
+          key: web
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+      - run: cargo clippy -p hello-wgpu -p plat-render --target wasm32-unknown-unknown -- -D warnings
+      - name: trunk build
+        working-directory: apps/demos/hello-wgpu
+        run: trunk build --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hello-wgpu-web
+          path: apps/demos/hello-wgpu/dist
+          retention-days: 14
 
   deny:
     name: Licenses and sources
