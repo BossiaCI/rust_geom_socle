@@ -12,14 +12,8 @@ on:
       - "rustfmt.toml"
       - "deny.toml"
       - ".github/workflows/apps-ci.yml"
+  # Every PR runs the full CI, so required status checks always report.
   pull_request:
-    paths:
-      - "apps/**"
-      - "geom/**"
-      - "rust-toolchain.toml"
-      - "rustfmt.toml"
-      - "deny.toml"
-      - ".github/workflows/apps-ci.yml"
   workflow_dispatch:
 
 concurrency:

@@ -12,14 +12,8 @@ on:
       - "deny.toml"
       - "scripts/check-layers.py"
       - ".github/workflows/geom-ci.yml"
+  # Every PR runs the full CI, so required status checks always report.
   pull_request:
-    paths:
-      - "geom/**"
-      - "rust-toolchain.toml"
-      - "rustfmt.toml"
-      - "deny.toml"
-      - "scripts/check-layers.py"
-      - ".github/workflows/geom-ci.yml"
   workflow_dispatch:
 
 concurrency:
