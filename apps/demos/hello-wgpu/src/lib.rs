@@ -25,6 +25,8 @@ const SECONDS_PER_FRAME: f32 = 1.0 / 60.0;
 /// window is destroyed), recreated on resume.
 struct Gpu {
     window: Arc<Window>,
+    /// Kept to recreate the surface when it is lost.
+    instance: wgpu::Instance,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -125,6 +127,7 @@ impl Gpu {
 
         Ok(Self {
             window,
+            instance,
             surface,
             device,
             queue,
@@ -144,18 +147,41 @@ impl Gpu {
         self.renderer.resize(&self.device, size.width, size.height);
     }
 
-    fn render(&mut self, seconds: f32) {
+    /// Recreates the surface from the window after it was lost: reconfiguring the old one is
+    /// not enough, because its native surface may be gone.
+    fn recreate_surface(&mut self) -> bool {
+        match self.instance.create_surface(self.window.clone()) {
+            Ok(surface) => {
+                self.surface = surface;
+                self.surface.configure(&self.device, &self.config);
+                true
+            }
+            Err(e) => {
+                log::error!("cannot recreate the lost surface: {e}");
+                false
+            }
+        }
+    }
+
+    /// Draws one frame. Returns whether the animation should go on with another redraw
+    /// request: not when nothing was presented and retrying at once would spin the CPU
+    /// (occluded window, validation error). A redraw is then requested again by the window
+    /// events that end the condition (see [`App::window_event`]).
+    fn render(&mut self, seconds: f32) -> bool {
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+            wgpu::CurrentSurfaceTexture::Outdated => {
                 self.surface.configure(&self.device, &self.config);
-                return;
+                return true;
             }
-            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => return,
+            wgpu::CurrentSurfaceTexture::Lost => return self.recreate_surface(),
+            // The acquisition already waited for the timeout: retrying does not spin.
+            wgpu::CurrentSurfaceTexture::Timeout => return true,
+            wgpu::CurrentSurfaceTexture::Occluded => return false,
             wgpu::CurrentSurfaceTexture::Validation => {
                 log::error!("surface validation error; frame skipped");
-                return;
+                return false;
             }
         };
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor {
@@ -166,6 +192,7 @@ impl Gpu {
             .render(&self.device, &self.queue, &view, seconds);
         self.window.pre_present_notify();
         self.queue.present(frame);
+        true
     }
 }
 
@@ -230,6 +257,8 @@ impl std::fmt::Debug for GpuHandle {
 struct App {
     proxy: EventLoopProxy<UserEvent>,
     gpu: Option<Gpu>,
+    /// A window was created and its GPU initialization (asynchronous on the Web) is running.
+    initializing: bool,
     frame: u64,
 }
 
@@ -238,6 +267,7 @@ impl App {
         Self {
             proxy: event_loop.create_proxy(),
             gpu: None,
+            initializing: false,
             frame: 0,
         }
     }
@@ -276,11 +306,14 @@ impl App {
 
 impl ApplicationHandler<UserEvent> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.gpu.is_some() {
+        if self.gpu.is_some() || self.initializing {
             return;
         }
         match event_loop.create_window(Self::window_attributes()) {
-            Ok(window) => self.start_gpu(Arc::new(window)),
+            Ok(window) => {
+                self.initializing = true;
+                self.start_gpu(Arc::new(window));
+            }
             Err(e) => {
                 log::error!("cannot create window: {e}");
                 event_loop.exit();
@@ -290,10 +323,18 @@ impl ApplicationHandler<UserEvent> for App {
 
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         // Android destroys the native window: release the surface, recreate it on resume.
-        self.gpu = None;
+        // On the Web, suspension means the page entered the back/forward cache: the canvas
+        // survives, and winit does not remove a dropped window's canvas from the page, so
+        // recreating the window would leave a stale canvas over the new one. Keep everything.
+        if cfg!(not(target_arch = "wasm32")) {
+            self.gpu = None;
+        }
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
+        if matches!(event, UserEvent::GpuReady(_)) {
+            self.initializing = false;
+        }
         match event {
             UserEvent::GpuReady(result) => match *result {
                 Ok(GpuHandle(mut gpu)) => {
@@ -317,11 +358,22 @@ impl ApplicationHandler<UserEvent> for App {
         };
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(size) => gpu.resize(size),
+            WindowEvent::Resized(size) => {
+                gpu.resize(size);
+                gpu.window.request_redraw();
+            }
+            // Restart the animation that `render` paused while the window was hidden.
+            WindowEvent::Occluded(occluded) => {
+                log::info!("window occluded: {occluded}");
+                if !occluded {
+                    gpu.window.request_redraw();
+                }
+            }
             WindowEvent::RedrawRequested => {
                 self.frame += 1;
-                gpu.render(self.frame as f32 * SECONDS_PER_FRAME);
-                gpu.window.request_redraw();
+                if gpu.render(self.frame as f32 * SECONDS_PER_FRAME) {
+                    gpu.window.request_redraw();
+                }
             }
             _ => {}
         }
