@@ -53,21 +53,21 @@ Ce plan part de « Bibliothèque de géométrie en Rust — feuille de route com
 
 ## 2. Décisions d'architecture à trancher en J0 (ADR)
 
-Chaque décision est consignée dans `docs/adr/NNNN-titre.md` (contexte, options, décision, conséquences).
+Chaque décision est consignée dans `docs/adr/NNNN-titre.md` (contexte, options, décision, conséquences). Index et statuts : [`docs/adr/README.md`](adr/README.md). Le tableau ci-dessous résume ; en cas d'écart, l'ADR fait foi.
 
 | ADR | Sujet | Décision proposée |
 |---|---|---|
 | 001 | Toolchain et MSRV | Rust stable uniquement (MSRV = stable − 2 versions), édition 2024. Nightly seulement derrière la feature `nightly`. |
-| 002 | Hiérarchie numérique | `Scalar` (anneau : `+ − ×`, `zero`, `one`, `Copy`, `PartialOrd`) ⊂ `Real` (division, `abs`) ⊂ `Float` (`sqrt`, trigonométrie, `epsilon`). Types visés : `i32`/`i64` (`Scalar`), `Ratio<i128>`/`BigRational` (`Real`), `f32`/`f64` (`Float`). Trait `ExactPredicates` implémenté pour f64 (Shewchuk), f32 (promu), i64 (i128) et les rationnels. |
-| 003 | Dimension | Statique : `Point<T, const N>`, `Vector<T, N>`, `Matrix<T, R, C>` avec stockage `[T; N]`. Affine : `Affine<T, N> { linear: Matrix<T,N,N>, translation: Vector<T,N> }`. Projective : `Projective<T, N, const M: usize>` avec `const { assert!(M == N + 1) }`. Dynamique : `PointD<T>` (`SmallVec<[T; 4]>`), ajouté en J11. |
+| 002 | Hiérarchie numérique | `Scalar` (anneau : `+ − ×`, `zero`, `one`, `Copy`, `PartialOrd`) ⊂ `Real` (division, `abs`) ⊂ `Float` (`sqrt`, trigonométrie, `epsilon`). Types visés : `i32`/`i64` (`Scalar`), `Ratio<i128>`/`BigRational` (`Real`, feature `exact`), `f32`/`f64` (`Float`). Trait `ExactPredicates` implémenté pour f64 (Shewchuk), f32 (promu en f64, exact), entiers (i128, domaine d'entrée documenté par prédicat) et les rationnels. |
+| 003 | Dimension | Statique : `Point<T, const N>`, `Vector<T, N>`, `Matrix<T, R, C>` avec stockage `[T; N]`. Affine : `Affine<T, N> { linear: Matrix<T,N,N>, translation: Vector<T,N> }`. Projective : `Projective<T, N, const M: usize>` avec `const { assert!(M == N + 1) }`. Dynamique : `PointD<T>`, ajouté en J11 (stockage choisi à J11, sans dépendance `smallvec`). |
 | 004 | `no_std` | `#![no_std]` + `extern crate alloc` dans tous les crates du cœur. Feature `std` par défaut. Feature `libm` pour les fonctions mathématiques sans `std`. |
 | 005 | Coordonnées SIG | Le cœur ne manipule que des `Point<T, N>`. Z et M sont gérés dans `geom-io`/`geom-geo` par `GeoCoord<T>` et des conversions. |
 | 006 | Gestion des tolérances | Pas d'état global. `Tolerance<T> { abs, rel }` est passé explicitement aux constructions. Les prédicats n'en ont pas besoin puisqu'ils sont exacts. Valeur par défaut `Tolerance::default_for::<T>()`. |
 | 007 | Booléens 2D | Martinez-Rueda-Feito (2013) sur un graphe planaire, avec arrondi sur grille optionnel (`PrecisionModel` à la manière de JTS : flottant ou grille fixe). |
 | 008 | Polymorphisme | `enum Geometry<T>` `#[non_exhaustive]` pour les collections hétérogènes (2D en premier). `dyn Trait` seulement aux frontières (FFI, plugins). |
-| 009 | Erreurs | Un `GeomError` par crate, `#[non_exhaustive]`, via `thiserror` (en `no_std`, `thiserror` 2 ou implémentation manuelle). Aucun `panic!` dans l'API publique ; `debug_assert!` autorisé en interne. |
+| 009 | Erreurs | Une erreur par crate, `#[non_exhaustive]`, avec `Display` et `core::error::Error` écrits à la main (pas de `thiserror` dans le noyau). Aucun `panic!` dans l'API publique ; `debug_assert!` autorisé en interne. |
 | 010 | Licence et références | Noyau en MIT OR Apache-2.0 ; applications en AGPL-3.0-only avec double licence commerciale ; édition entreprise propriétaire (détail dans `docs/adr/0010-licences-et-editions.md`). Jeux de tests JTS/GEOS récupérés par script en CI, non copiés dans le dépôt. |
-| 011 | Interopérabilité | Conversions `From`/`Into` vers `geo-types`, `nalgebra`, `glam` et `mint`, chacune derrière sa feature, dans `geom-io`. |
+| 011 | Interopérabilité | `From`/`Into` avec `mint` dans `geom-linalg` (feature `mint`) ; traits d'extension vers `geo-types`, `nalgebra` et `glam` dans `geom-io`, chacun derrière sa feature (la règle des orphelins interdit `From` entre deux types externes). |
 | 012 | Bornes génériques | Pas de borne de trait sur les définitions de `struct`, seulement sur les `impl`. Alias de traits pour les combinaisons fréquentes. |
 
 ---
@@ -140,7 +140,7 @@ Base de calcul : 12,5 h par semaine. Total d'environ 76 semaines de travail, soi
 - Workspace Cargo avec les crates vides, `rust-toolchain.toml` et la MSRV, `#![no_std]` posé partout.
 - CI : `fmt --check`, `clippy --all-targets --all-features -D warnings`, `test` (feature `std`, puis `--no-default-features`), `cargo-llvm-cov`, `cargo deny` (licences et graphe), `cargo doc -D warnings`, compilation `wasm32-unknown-unknown` (le Wasm est vérifié dès le départ, pour pas cher).
 - Lints d'espace de travail (`[workspace.lints]`) : `unsafe_code = "deny"` par défaut, `missing_docs = "warn"`.
-- Modèles : `README`, `CHANGELOG.md` (Keep a Changelog), `CONTRIBUTING`, `docs/adr/0000-template.md`, ADR 001 à 012 rédigés.
+- Modèles : `README`, `CHANGELOG.md` (Keep a Changelog), `CONTRIBUTING`, `docs/adr/0000-modele.md`, ADR 001 à 012 rédigés.
 - Squelette de benchmarks `criterion` et dossier `fuzz/`.
 
 **Critères de sortie**
