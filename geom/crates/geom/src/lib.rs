@@ -23,7 +23,24 @@ pub use geom_num as num;
 pub use geom_topo as topo;
 
 /// Version of the `geom` crate, as published.
+///
+/// ```
+/// assert!(geom::VERSION.starts_with("0."));
+/// ```
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Prelude: commonly used types and traits (filled in from milestone J3 on).
 pub mod prelude {}
+
+#[cfg(test)]
+mod tests {
+    use super::VERSION;
+
+    /// Smoke test: the facade links every layer and exposes a SemVer version.
+    #[test]
+    fn version_is_semver() {
+        let parts: alloc::vec::Vec<&str> = VERSION.split('.').collect();
+        assert_eq!(parts.len(), 3);
+        assert!(parts.iter().all(|p| p.parse::<u32>().is_ok()));
+    }
+}
