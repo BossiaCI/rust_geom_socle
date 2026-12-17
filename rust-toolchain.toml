@@ -4,4 +4,4 @@
 channel = "1.98.0"
 profile = "minimal"
 components = ["rustfmt", "clippy", "llvm-tools-preview"]
-targets = ["wasm32-unknown-unknown", "thumbv7em-none-eabihf"]
+targets = ["wasm32-unknown-unknown", "thumbv7em-none-eabihf", "aarch64-linux-android", "armv7-linux-androideabi"]

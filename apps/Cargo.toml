@@ -3,7 +3,7 @@
 # kernel through feature unification (PLAN-GLOBAL.md §2.2). License: AGPL-3.0-only (ADR-010).
 [workspace]
 resolver = "3"
-members = ["platform/*"]
+members = ["platform/*", "demos/*"]
 
 [workspace.package]
 version = "0.0.1"
@@ -14,6 +14,29 @@ license = "AGPL-3.0-only"
 
 [workspace.dependencies]
 geom = { path = "../geom/crates/geom", features = ["std"] }
+plat-app = { path = "platform/plat-app" }
+plat-render = { path = "platform/plat-render" }
+
+# Rendering and windowing (ADR-014, ADR-015). wgpu: Vulkan/Metal/DX12 natively, WebGPU or
+# WebGL2 in the browser, GLES as the fallback on Android devices without proper Vulkan.
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "vulkan", "metal", "dx12", "gles", "webgpu", "webgl"] }
+winit = "0.30.13"
+# Temporary math library for cameras, until geom-linalg exists (milestone J2), see plat-render.
+glam = { version = "0.34.3", default-features = false, features = ["std", "bytemuck"] }
+bytemuck = { version = "1.25.2", features = ["derive"] }
+pollster = "1.0.3"
+log = "0.4.35"
+env_logger = { version = "0.11.13", default-features = false, features = ["auto-color", "humantime"] }
+
+# Android
+android_logger = "0.15.1"
+
+# Web
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+web-sys = { version = "0.3.107", features = ["Document", "Window", "Element", "HtmlCanvasElement", "Location"] }
+console_error_panic_hook = "0.1.7"
+console_log = "1.1.0"
 
 [workspace.lints.rust]
 # Applications will occasionally need unsafe (JNI, FFI): every block must be justified.

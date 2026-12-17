@@ -1,5 +1,7 @@
 # Build
 target/
+# trunk output (Web builds)
+dist/
 
 # Coverage and profiles
 lcov.info
