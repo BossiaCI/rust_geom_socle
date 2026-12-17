@@ -1,0 +1,21 @@
+# Build
+target/
+
+# Coverage and profiles
+lcov.info
+*.profraw
+*.profdata
+flamegraph.svg
+perf.data*
+
+# Data downloaded by scripts/fetch-data (never committed, see PLAN-GLOBAL §2.4)
+data/cache/
+
+# Fuzzing
+fuzz/artifacts/
+fuzz/corpus/
+
+# Editors and OS
+.DS_Store
+.idea/
+*.swp

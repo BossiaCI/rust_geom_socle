@@ -1,0 +1,21 @@
+[package]
+name = "geom-geo"
+description = "Geodesy: ellipsoids, datums, map projections, geodesic distances."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["std"]
+std = ["geom-core/std"]
+libm = ["geom-core/libm"]
+
+[dependencies]
+geom-core = { workspace = true }
+
+[lints]
+workspace = true

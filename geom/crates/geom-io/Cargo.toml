@@ -1,0 +1,26 @@
+[package]
+name = "geom-io"
+description = "Exchange formats (WKT, WKB, GeoJSON, OBJ, STL, glTF) and ecosystem conversions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["std"]
+std = ["geom-core/std", "geom-topo/std", "geom-index/std", "geom-algo/std", "geom-curves/std", "geom-geo/std"]
+libm = ["geom-core/libm", "geom-topo/libm", "geom-index/libm", "geom-algo/libm", "geom-curves/libm", "geom-geo/libm"]
+
+[dependencies]
+geom-core = { workspace = true }
+geom-topo = { workspace = true }
+geom-index = { workspace = true }
+geom-algo = { workspace = true }
+geom-curves = { workspace = true }
+geom-geo = { workspace = true }
+
+[lints]
+workspace = true

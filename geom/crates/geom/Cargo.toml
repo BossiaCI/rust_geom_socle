@@ -1,0 +1,29 @@
+[package]
+name = "geom"
+description = "Geometry kernel, generic over dimension and precision: facade and prelude."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["std"]
+std = ["geom-num/std", "geom-linalg/std", "geom-core/std", "geom-topo/std", "geom-index/std", "geom-algo/std", "geom-curves/std", "geom-geo/std", "geom-io/std"]
+libm = ["geom-num/libm", "geom-linalg/libm", "geom-core/libm", "geom-topo/libm", "geom-index/libm", "geom-algo/libm", "geom-curves/libm", "geom-geo/libm", "geom-io/libm"]
+
+[dependencies]
+geom-num = { workspace = true }
+geom-linalg = { workspace = true }
+geom-core = { workspace = true }
+geom-topo = { workspace = true }
+geom-index = { workspace = true }
+geom-algo = { workspace = true }
+geom-curves = { workspace = true }
+geom-geo = { workspace = true }
+geom-io = { workspace = true }
+
+[lints]
+workspace = true

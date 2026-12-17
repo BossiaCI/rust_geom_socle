@@ -1,0 +1,7 @@
+# Pinned toolchain (ADR-001). Bump deliberately, with a CHANGELOG entry.
+# The published MSRV (rust-version) is "stable minus 2", set in geom/Cargo.toml.
+[toolchain]
+channel = "1.98.0"
+profile = "minimal"
+components = ["rustfmt", "clippy", "llvm-tools-preview"]
+targets = ["wasm32-unknown-unknown", "thumbv7em-none-eabihf"]

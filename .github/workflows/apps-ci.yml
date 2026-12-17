@@ -1,0 +1,72 @@
+# CI for the platform and applications (PLAN-GLOBAL.md §2.3).
+# Android (cargo ndk) and Web (trunk) targets come with the "hello wgpu".
+name: apps-ci
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "geom/**"
+      - "rust-toolchain.toml"
+      - "rustfmt.toml"
+      - "deny.toml"
+      - ".github/workflows/apps-ci.yml"
+  pull_request:
+    paths:
+      - "apps/**"
+      - "geom/**"
+      - "rust-toolchain.toml"
+      - "rustfmt.toml"
+      - "deny.toml"
+      - ".github/workflows/apps-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  NEXTEST_NO_TESTS: warn
+
+defaults:
+  run:
+    working-directory: apps
+
+jobs:
+  check:
+    name: Formatting, Clippy, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo nextest run --workspace
+
+  deny:
+    name: Licenses and sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - run: cargo deny --config ../deny.toml check

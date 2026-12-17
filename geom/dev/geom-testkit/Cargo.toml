@@ -1,0 +1,14 @@
+[package]
+name = "geom-testkit"
+description = "Test generators, JTS test-suite runner, normalized comparison (development tool)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+geom-core = { workspace = true, features = ["std"] }
+geom-io = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

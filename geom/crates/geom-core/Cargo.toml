@@ -1,0 +1,22 @@
+[package]
+name = "geom-core"
+description = "2D, 3D and nD geometric primitives and shapes, bounding boxes and measurement traits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["std"]
+std = ["geom-num/std", "geom-linalg/std"]
+libm = ["geom-num/libm", "geom-linalg/libm"]
+
+[dependencies]
+geom-num = { workspace = true }
+geom-linalg = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,183 @@
+# CI for the `geom` kernel (PLAN.md J0, PLAN-GLOBAL.md §2.3).
+# J0 target: an empty commit passes in under 5 minutes (parallel jobs + cache).
+name: geom-ci
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "geom/**"
+      - "rust-toolchain.toml"
+      - "rustfmt.toml"
+      - "deny.toml"
+      - "scripts/check-layers.py"
+      - ".github/workflows/geom-ci.yml"
+  pull_request:
+    paths:
+      - "geom/**"
+      - "rust-toolchain.toml"
+      - "rustfmt.toml"
+      - "deny.toml"
+      - "scripts/check-layers.py"
+      - ".github/workflows/geom-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # The skeleton has no tests yet: nextest must not fail because of that.
+  NEXTEST_NO_TESTS: warn
+
+defaults:
+  run:
+    working-directory: geom
+
+jobs:
+  fmt:
+    name: Formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+          components: rustfmt
+      - run: cargo fmt --all --check
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: geom
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: geom
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - name: Tests (default features)
+        run: cargo nextest run --workspace
+      - name: Tests (all features)
+        run: cargo nextest run --workspace --all-features
+      - name: Doctests
+        run: cargo test --workspace --doc --all-features
+
+  no-std:
+    name: no_std (thumbv7em) and Wasm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+          targets: thumbv7em-none-eabihf, wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: geom
+      - name: no_std without libm
+        run: cargo build --target thumbv7em-none-eabihf --no-default-features --workspace --exclude geom-viz --exclude geom-testkit
+      - name: no_std with libm
+        run: cargo build --target thumbv7em-none-eabihf --no-default-features --features libm --workspace --exclude geom-viz --exclude geom-testkit
+      - name: Wasm
+        run: cargo build --target wasm32-unknown-unknown --workspace
+
+  msrv:
+    name: MSRV (1.96)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.96"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: geom
+      # `+1.96` overrides rust-toolchain.toml, which pins the development toolchain.
+      - run: cargo +1.96 check --workspace --all-features
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: geom
+      - run: cargo doc --workspace --no-deps --all-features
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geom-doc
+          path: geom/target/doc
+          retention-days: 7
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: geom
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+      - run: cargo llvm-cov nextest --workspace --all-features --lcov --output-path lcov.info
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geom-lcov
+          path: geom/lcov.info
+          retention-days: 14
+
+  deny-and-layers:
+    name: Licenses, sources and layers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: cargo deny
+        run: cargo deny --config ../deny.toml check
+      - name: Layer graph (rule R1)
+        run: python3 ../scripts/check-layers.py Cargo.toml

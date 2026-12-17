@@ -1,0 +1,67 @@
+# Workspace 1: `geom` geometry kernel (published, no_std). See docs/PLAN.md §3.
+[workspace]
+resolver = "3"
+members = ["crates/*", "dev/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+# MSRV = pinned stable minus 2 releases (ADR-001).
+rust-version = "1.96"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/BossiaCI/rust_geom_socle"
+keywords = ["geometry", "gis", "computational-geometry", "no-std"]
+categories = ["mathematics", "science::geo", "no-std", "graphics"]
+
+[workspace.dependencies]
+# Internal layers: default-features = false so that `std` only propagates through features.
+geom-num = { path = "crates/geom-num", version = "0.0.1", default-features = false }
+geom-linalg = { path = "crates/geom-linalg", version = "0.0.1", default-features = false }
+geom-core = { path = "crates/geom-core", version = "0.0.1", default-features = false }
+geom-topo = { path = "crates/geom-topo", version = "0.0.1", default-features = false }
+geom-index = { path = "crates/geom-index", version = "0.0.1", default-features = false }
+geom-algo = { path = "crates/geom-algo", version = "0.0.1", default-features = false }
+geom-curves = { path = "crates/geom-curves", version = "0.0.1", default-features = false }
+geom-geo = { path = "crates/geom-geo", version = "0.0.1", default-features = false }
+geom-io = { path = "crates/geom-io", version = "0.0.1", default-features = false }
+geom = { path = "crates/geom", version = "0.0.1", default-features = false }
+
+# Only external dependency allowed in the kernel so far (enforced by scripts/check-layers.py).
+num-traits = { version = "0.2", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+unreachable_pub = "warn"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# Numerical robustness (PLAN.md §6.2): never `==` on floats.
+float_cmp = "deny"
+float_cmp_const = "deny"
+# No panics in the public API (ADR-009). Allowed in tests via clippy.toml.
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+dbg_macro = "warn"
+# Explicit numeric conversions.
+cast_lossless = "warn"
+cast_possible_truncation = "warn"
+cast_precision_loss = "warn"
+cast_sign_loss = "warn"
+# Document error cases.
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+# no_std: prefer core/alloc over std.
+std_instead_of_core = "warn"
+std_instead_of_alloc = "warn"
+alloc_instead_of_core = "warn"
+
+[profile.release]
+debug = 1
+
+[profile.bench]
+debug = true

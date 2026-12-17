@@ -1,0 +1,21 @@
+[package]
+name = "geom-topo"
+description = "Topological structures: planar graph, half-edge (DCEL), meshes, B-Rep."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["std"]
+std = ["geom-core/std"]
+libm = ["geom-core/libm"]
+
+[dependencies]
+geom-core = { workspace = true }
+
+[lints]
+workspace = true

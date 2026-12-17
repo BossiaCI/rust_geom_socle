@@ -1,0 +1,13 @@
+[package]
+name = "geom-viz"
+description = "SVG and glTF export for examples and visual debugging (development tool)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+geom-core = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

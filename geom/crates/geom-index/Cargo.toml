@@ -1,0 +1,21 @@
+[package]
+name = "geom-index"
+description = "Spatial indexes: R-tree, k-d tree, quadtree, octree, BVH, space-filling curves."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["std"]
+std = ["geom-core/std"]
+libm = ["geom-core/libm"]
+
+[dependencies]
+geom-core = { workspace = true }
+
+[lints]
+workspace = true

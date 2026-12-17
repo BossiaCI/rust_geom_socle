@@ -1,0 +1,23 @@
+[package]
+name = "geom-algo"
+description = "Geometric algorithms: intersections, hulls, triangulations, boolean operations, DE-9IM."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["std"]
+std = ["geom-core/std", "geom-topo/std", "geom-index/std"]
+libm = ["geom-core/libm", "geom-topo/libm", "geom-index/libm"]
+
+[dependencies]
+geom-core = { workspace = true }
+geom-topo = { workspace = true }
+geom-index = { workspace = true }
+
+[lints]
+workspace = true

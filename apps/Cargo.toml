@@ -1,0 +1,29 @@
+# Workspace 2: shared platform, data tools and applications (community edition, not published
+# to crates.io). Kept apart from geom/ so that heavy dependencies (wgpu, egui...) never reach the
+# kernel through feature unification (PLAN-GLOBAL.md §2.2). License: AGPL-3.0-only (ADR-010).
+[workspace]
+resolver = "3"
+members = ["platform/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+license = "AGPL-3.0-only"
+
+[workspace.dependencies]
+geom = { path = "../geom/crates/geom", features = ["std"] }
+
+[workspace.lints.rust]
+# Applications will occasionally need unsafe (JNI, FFI): every block must be justified.
+unsafe_code = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+float_cmp = "deny"
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+undocumented_unsafe_blocks = "warn"
