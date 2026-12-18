@@ -17,5 +17,15 @@ libm = ["geom-core/libm"]
 [dependencies]
 geom-core = { workspace = true }
 
+# Not shipped: properties, benchmarks and the reference they are compared to.
+[dev-dependencies]
+criterion = { workspace = true }
+proptest = { workspace = true }
+rstar = { workspace = true }
+
+[[bench]]
+name = "queries"
+harness = false
+
 [lints]
 workspace = true
