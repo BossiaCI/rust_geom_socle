@@ -1,6 +1,6 @@
 # ADR-0002 : Hiérarchie des types numériques et prédicats exacts
 
-> **Summary (EN)** — Three-level trait hierarchy: `Scalar` (ring) ⊂ `Real` (field, `abs`) ⊂ `Float` (`sqrt`, trigonometry, `epsilon`). Geometric predicates are exact through a separate `ExactPredicates` trait: Shewchuk adaptive arithmetic for `f64`, exact promotion to `f64` for `f32`, `i128` arithmetic over a documented input range for integers, and rationals behind the `exact` feature.
+> **Summary (EN)** — Three-level trait hierarchy of `Copy` types: `Scalar` (ring) ⊂ `Real` (field, `abs`) ⊂ `Float` (`sqrt`, trigonometry, `epsilon`), for `i32`, `i64`, `f32` and `f64`. Geometric predicates are exact through a separate `ExactPredicates` trait, each on a documented input domain with `checked_*` variants outside it: Shewchuk adaptive arithmetic for `f64` (no underflow or overflow), exact promotion to `f64` for `f32`, `i128` arithmetic for integers. Arbitrary-precision rationals (`BigRational`, not `Copy`) are not scalars: behind the `exact` feature they only back exact computations internally.
 
 - **Statut** : proposé (2026-12-17), à accepter avant J1
 - **Concerne** : `geom-num`, puis tous les crates du noyau
@@ -27,17 +27,20 @@ Option 3.
 
 | Trait | Contenu | Types visés |
 |---|---|---|
-| `Scalar` | `Copy`, `PartialOrd`, `+ − ×`, négation, `zero`, `one` | `i32`, `i64`, `f32`, `f64`, rationnels |
-| `Real: Scalar` | division, `abs`, `min`, `max` | `f32`, `f64`, rationnels |
+| `Scalar` | `Copy`, `PartialOrd`, `+ − ×`, négation, `zero`, `one` | `i32`, `i64`, `f32`, `f64` |
+| `Real: Scalar` | division, `abs`, `min`, `max` | `f32`, `f64` |
 | `Float: Real` | `sqrt`, trigonométrie, `epsilon`, `is_finite` (via `num-traits`, avec `std` ou `libm`) | `f32`, `f64` |
 | `ExactPredicates` | `orient2d`, `orient3d`, `incircle`, `insphere`, qui renvoient un signe exact | voir ci-dessous |
 
-Implémentations de `ExactPredicates` :
+`Copy` est exigé dès `Scalar` : les algorithmes copient les coordonnées sans `clone()` ni allocation, ce qui compte pour la performance et pour `no_std`.
 
-- **f64** : arithmétique adaptative de Shewchuk, avec un filtre rapide puis un calcul exact par expansions. Objectif : 5 ns ou moins pour le chemin rapide d'`orient2d`.
-- **f32** : promotion en f64, qui est exacte, puis prédicat f64. Le résultat est donc exact.
-- **Entiers** : calcul en `i128`. Chaque prédicat documente son domaine d'entrée exact ; par exemple, `orient2d` sur `i64` est exact pour |coordonnée| ≤ 2⁶². Hors de ce domaine, un `debug_assert!` se déclenche, et des variantes `checked_*` renvoient `None`.
-- **Rationnels** (`num-rational`), derrière la feature `exact` : calcul exact direct. La dépendance sera ajoutée à la liste blanche de `scripts/check-layers.py` au moment de sa mise en œuvre.
+Implémentations de `ExactPredicates`. Chaque prédicat documente son **domaine d'entrée**, sur lequel le signe renvoyé est exact. Hors de ce domaine, un `debug_assert!` se déclenche, et des variantes `checked_*` renvoient `None` (une entrée non finie est toujours hors domaine) :
+
+- **f64** : arithmétique adaptative de Shewchuk, avec un filtre rapide puis un calcul exact par expansions. Ce calcul n'est exact que si aucun produit intermédiaire ne déborde ni ne tombe dans les dénormaux : par exemple, `orient2d((0, 0), (2⁻¹⁰⁷⁴, 0), (0, 2⁻¹⁰⁷⁴))` vaut 2⁻²¹⁴⁸ > 0, qui s'arrondit à 0 en f64. Le domaine exact (plage d'exposants des différences de coordonnées non nulles, qui dépend du degré du prédicat) est calculé et documenté en J1. Il couvre très largement les coordonnées géographiques, métriques et de CAO usuelles. Objectif : 5 ns ou moins pour le chemin rapide d'`orient2d`.
+- **f32** : promotion en f64, qui est exacte, puis prédicat f64. Le domaine f64 s'applique. Il contient toutes les valeurs f32 finies pour `orient2d` (les produits restent entre environ 2⁻²⁹⁸ et 2²⁵⁸) ; à confirmer pour chaque prédicat en J1.
+- **Entiers** : calcul en `i128`. Par exemple, `orient2d` sur `i64` est exact pour |coordonnée| ≤ 2⁶².
+
+**Rationnels.** Un `Ratio<i128>` de taille fixe déborde : `orient2d((0, 0), (2¹⁰⁰, 0), (0, 2¹⁰⁰))` demande 2²⁰⁰. Seul `BigRational` (précision arbitraire) est exact sans condition, mais il n'est pas `Copy` et ne peut donc pas être un `Scalar`. Les rationnels ne font donc **pas** partie de la hiérarchie. Derrière la feature `exact`, `BigRational` (`num-rational` et `num-bigint`) sert seulement de moteur interne aux calculs exacts : tests de référence des prédicats, puis constructions exactes si l'arrondi sur grille (ADR-0007) ne suffit pas. Ces dépendances seront ajoutées à la liste blanche de `scripts/check-layers.py` au moment de leur mise en œuvre. Si un jour des algorithmes doivent être génériques sur des types non `Copy`, ce sera l'objet d'un nouvel ADR.
 
 ## Conséquences
 
@@ -45,5 +48,6 @@ Implémentations de `ExactPredicates` :
 - Pas de prédicats robustes « à epsilon » : les tolérances (ADR-0006) ne servent qu'aux constructions.
 - À vérifier en J1 :
   - tests de Shewchuk sur des cas quasi colinéaires générés (proptest) ;
-  - comparaison avec un calcul rationnel ;
+  - comparaison avec un calcul en `BigRational` ;
+  - cas aux limites du domaine (dénormaux, très grandes valeurs) pour les variantes `checked_*` ;
   - benchmark `criterion` d'`orient2d`, avec la machine de référence notée dans cet ADR.

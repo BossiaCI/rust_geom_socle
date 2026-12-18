@@ -30,6 +30,6 @@
 Statuts :
 
 - **accepté** : la décision est en vigueur, et le plus souvent déjà appliquée dans le code ou la CI ;
-- **proposé** : la décision est rédigée et sert de référence, mais le mainteneur doit l'accepter au plus tard au jalon indiqué.
+- **proposé** : la décision est rédigée et sert de référence, mais le mainteneur doit l'accepter au plus tard au jalon indiqué. Le critère de sortie de J0 (`PLAN.md`, §4) exige que les ADR soient rédigés ; leur acceptation suit cet échéancier, et une revue d'ADR a lieu au début de chaque jalon concerné.
 
 Un ADR proposé peut encore changer sans nouvel ADR. Un ADR accepté ne change plus : on le remplace par un nouvel ADR.

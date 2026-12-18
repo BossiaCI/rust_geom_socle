@@ -22,10 +22,10 @@ Option 3 (`wgpu` 31). Les comportements suivants ont été mesurés avec `hello-
 - **Ordre des backends** :
   - desktop : choix par défaut de `wgpu` ;
   - Android : **Vulkan seul**, puis **GLES seul** dans une instance séparée. Avec les deux dans la même instance, la création de la surface EGL échoue (`BadAlloc`) ;
-  - Web : **WebGPU**, puis **WebGL2**. Le paramètre d'URL `?backend=webgl` force le repli, pour les tests.
+  - Web : **WebGPU** si le navigateur l'expose, sinon **WebGL2**. Le paramètre d'URL `?backend=webgl` force le repli, pour les tests. Limite actuelle de `hello-wgpu` : le repli ne couvre que l'absence de WebGPU. Si WebGPU est détecté mais que l'adaptateur ou le device échoue, la démo s'arrête. `plat-render` devra réessayer en WebGL2 dans ce cas, avant C1.
 - **Couleurs** : surface sRGB si l'adaptateur en propose une. Sinon, une vue sRGB si `SURFACE_VIEW_FORMATS` est pris en charge. Sinon (GLES, certains canvas), l'encodage sRGB est fait dans le shader (constante `override ENCODE_SRGB`). Résultat vérifié au pixel près : fond (39, 48, 69) en Vulkan comme en GLES.
 - **Limites** : `Limits::downlevel_webgl2_defaults()` ajusté à la résolution de l'adaptateur, pour que le même code tourne partout.
-- **Tests** : rendu sans écran comparé à une image de référence, exécuté en CI sur `lavapipe` (Vulkan logiciel) avec `PLAT_RENDER_REQUIRE_GPU=1`.
+- **Tests** : rendu sans écran, exécuté en CI sur `lavapipe` (Vulkan logiciel) avec `PLAT_RENDER_REQUIRE_GPU=1`. C'est aujourd'hui un test de fumée : il vérifie quelques pixels (coins = fond, centre = cube opaque), pas une image complète. La comparaison à des images de référence, avec tolérance, viendra avec le rendu 2D (C1-C2).
 
 ## Conséquences
 
