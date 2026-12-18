@@ -15,8 +15,12 @@ std = ["geom-core/std", "geom-topo/std", "geom-index/std", "geom-algo/std", "geo
 libm = ["geom-core/libm", "geom-topo/libm", "geom-index/libm", "geom-algo/libm", "geom-curves/libm", "geom-geo/libm"]
 # One feature per format.
 wkt = []
+wkb = []
+geojson = ["dep:serde", "dep:serde_json"]
 
 [dependencies]
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 geom-core = { workspace = true }
 geom-topo = { workspace = true }
 geom-index = { workspace = true }

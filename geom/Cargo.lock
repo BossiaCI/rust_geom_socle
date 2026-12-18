@@ -282,6 +282,8 @@ dependencies = [
  "geom-geo",
  "geom-index",
  "geom-topo",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -309,6 +311,7 @@ version = "0.0.1"
 dependencies = [
  "geom-algo",
  "geom-core",
+ "geom-geo",
  "geom-io",
  "proptest",
  "roxmltree",

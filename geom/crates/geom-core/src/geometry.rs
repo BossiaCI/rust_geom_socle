@@ -290,6 +290,26 @@ pub enum Geometry<T> {
     GeometryCollection(GeometryCollection<T>),
 }
 
+impl<T: Copy> Geometry<T> {
+    /// Visits every point, in the order of the text and binary formats. Rings give their
+    /// first point twice, at both ends.
+    pub fn for_each_point(&self, visit: &mut impl FnMut(Point2<T>)) {
+        let mut all = |points: &[Point2<T>]| points.iter().for_each(|p| visit(*p));
+        match self {
+            Self::Point(g) => visit(*g),
+            Self::LineString(g) => all(g.points()),
+            Self::Polygon(g) => g.rings.iter().for_each(|r| all(&r.points)),
+            Self::MultiPoint(g) => all(&g.0),
+            Self::MultiLineString(g) => g.0.iter().for_each(|g| all(g.points())),
+            Self::MultiPolygon(g) => {
+                let rings = g.0.iter().flat_map(|g| &g.rings);
+                rings.for_each(|r| all(&r.points));
+            }
+            Self::GeometryCollection(g) => g.0.iter().for_each(|g| g.for_each_point(visit)),
+        }
+    }
+}
+
 impl<T> From<Point2<T>> for Geometry<T> {
     fn from(p: Point2<T>) -> Self {
         Self::Point(p)

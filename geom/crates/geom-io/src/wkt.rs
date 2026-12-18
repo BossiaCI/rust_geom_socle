@@ -9,7 +9,7 @@
 //! # Ok::<(), geom_io::Error>(())
 //! ```
 //!
-//! Not supported yet: Z and M coordinates (ADR-005), curves, and the `SRID=` prefix of
+//! Not supported yet: Z and M coordinates (use `wkb`), curves, and the `SRID=` prefix of
 //! PostGIS. `POINT EMPTY` is refused, since `Point` always has coordinates.
 
 use alloc::string::String;
@@ -23,7 +23,7 @@ use geom_core::{
     MultiPolygon, Point2, Polygon,
 };
 
-use crate::{Error, WktProblem};
+use crate::{Error, WktProblem, polygon};
 
 /// Deepest nesting of collections accepted: an untrusted text must not overflow the stack.
 const MAX_DEPTH: usize = 32;
@@ -193,22 +193,10 @@ impl<'a> Reader<'a> {
             r.position = start;
             r.build_from_points(LinearRing::new).map(Some)
         })?;
-        let is_hollow = rings.first().is_some_and(Option::is_none);
-        let mut rings = rings.into_iter().flatten();
-        match rings.next() {
-            None => Ok(Polygon::empty()),
-            Some(_) if is_hollow => {
-                let error = geom_core::Error::TooFewPoints {
-                    required: 4,
-                    actual: 0,
-                };
-                Err(Error::Wkt {
-                    position,
-                    problem: WktProblem::InvalidGeometry(error),
-                })
-            }
-            Some(exterior) => Ok(Polygon::new(exterior, rings.collect())),
-        }
+        polygon::from_rings(rings).map_err(|e| Error::Wkt {
+            position,
+            problem: WktProblem::InvalidGeometry(e),
+        })
     }
 
     fn geometry<T: Real + FromStr>(&mut self, depth: usize) -> Result<Geometry<T>, Error> {
