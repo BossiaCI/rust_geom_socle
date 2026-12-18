@@ -1,0 +1,39 @@
+# Fuzzing of the readers (PLAN.md J5). Needs a nightly compiler and cargo-fuzz:
+#   cargo +nightly fuzz run fuzz_wkb
+[package]
+name = "geom-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+geom-io = { path = "../crates/geom-io", features = ["geojson", "wkb", "wkt"] }
+libfuzzer-sys = "0.4"
+
+[[bin]]
+name = "fuzz_geojson"
+path = "fuzz_targets/fuzz_geojson.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_wkb"
+path = "fuzz_targets/fuzz_wkb.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_wkt"
+path = "fuzz_targets/fuzz_wkt.rs"
+test = false
+doc = false
+bench = false
+
+# Not a member of the main workspace, which builds with the stable compiler.
+[workspace]

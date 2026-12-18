@@ -19,6 +19,8 @@ pub use geom_geo as geo;
 pub use geom_index as index;
 pub use geom_io as io;
 pub use geom_linalg as linalg;
+#[cfg(feature = "mint")]
+pub use geom_linalg::mint;
 pub use geom_num as num;
 pub use geom_topo as topo;
 

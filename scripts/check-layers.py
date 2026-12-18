@@ -35,6 +35,8 @@ ALLOWED_INTERNAL = {
 
 # External dependencies allowed in published crates. Any addition requires an ADR.
 ALLOWED_EXTERNAL_CORE = {"num-traits", "libm"}
+# Interoperability (ADR-011): optional dependencies only.
+ALLOWED_OPTIONAL = {"geom-linalg": {"mint"}}
 # geom-io may use format and interoperability libraries, behind features.
 ALLOWED_EXTERNAL_IO = ALLOWED_EXTERNAL_CORE | {
     "serde", "serde_json", "geo-types", "nalgebra", "glam", "mint",
@@ -69,6 +71,8 @@ def main() -> int:
                     errors.append(f"{name} -> {dname}: forbidden edge between layers")
             elif name not in DEV_CRATES:
                 allowed = ALLOWED_EXTERNAL_IO if name in ("geom-io", "geom") else ALLOWED_EXTERNAL_CORE
+                if dep["optional"]:
+                    allowed = allowed | ALLOWED_OPTIONAL.get(name, set())
                 if dname not in allowed:
                     errors.append(f"{name} -> {dname}: external dependency not allowed (ADR required)")
 

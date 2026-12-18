@@ -16,6 +16,11 @@ libm = ["geom-num/libm", "geom-linalg/libm", "geom-core/libm", "geom-topo/libm",
 wkt = ["geom-io/wkt"]
 wkb = ["geom-io/wkb"]
 geojson = ["geom-io/geojson"]
+# Conversions (ADR-011).
+geo-types = ["geom-io/geo-types"]
+glam = ["geom-io/glam"]
+mint = ["geom-linalg/mint"]
+nalgebra = ["geom-io/nalgebra"]
 
 [dependencies]
 geom-num = { workspace = true }

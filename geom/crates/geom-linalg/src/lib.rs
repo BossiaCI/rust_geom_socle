@@ -20,6 +20,10 @@
 //! assert!(p.distance(Point::new([10.0, 1.0])) < 1e-12);
 //! ```
 //!
+//! With the `mint` feature, points, vectors and matrices convert from and to those of the
+//! [`mint`](https://docs.rs/mint) crate, and through it, of most mathematical crates
+//! (ADR-011).
+//!
 //! This crate is `no_std`; the `std` feature (default) enables the standard library,
 //! the `libm` feature provides math functions without `std` (ADR-004). Without either,
 //! whatever needs a square root or trigonometry is not available.
@@ -30,10 +34,15 @@ extern crate std;
 
 mod decomposition;
 mod matrix;
+#[cfg(feature = "mint")]
+mod mint_conversions;
 mod point;
 mod quaternion;
 mod transform;
 mod vector;
+
+#[cfg(feature = "mint")]
+pub use mint;
 
 pub use decomposition::{Lu, Qr, Svd, SymmetricEigen};
 pub use matrix::{Matrix, Matrix2, Matrix3, Matrix4};

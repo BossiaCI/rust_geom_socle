@@ -13,13 +13,15 @@ categories.workspace = true
 default = ["std"]
 std = ["geom-num/std"]
 libm = ["geom-num/libm"]
+mint = ["dep:mint"]
 
 [dependencies]
 geom-num = { workspace = true }
+mint = { workspace = true, optional = true }
 
 # Not shipped: independent reference for the tests.
 [dev-dependencies]
-nalgebra = { workspace = true }
+nalgebra = { workspace = true, features = ["std"] }
 
 [lints]
 workspace = true
