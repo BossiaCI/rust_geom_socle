@@ -86,7 +86,7 @@ Pour un déterminant de degré d, la borne basse vient de d × (emin − 52) ≥
 
 | Appel | Durée |
 |---|---|
-| `orient2d` (avec contrôle du domaine) | 2,7 ns |
+| `orient2d` (avec contrôle du domaine) | environ 3 ns (2,7 à 3,1 selon la mesure) |
 | `orient2d_unchecked` | 1,2 ns |
 | `orient3d` | 11 ns |
 | `incircle` | 6,4 ns |

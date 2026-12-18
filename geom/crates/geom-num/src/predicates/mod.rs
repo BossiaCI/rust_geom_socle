@@ -69,7 +69,8 @@ pub enum CircleSide {
     Inside,
     /// `d` is outside the circle.
     Outside,
-    /// The four points are on one circle or one line.
+    /// The determinant is zero: the four points are on one circle or one line, or two of
+    /// `a`, `b`, `c` are equal (they then define no circle).
     On,
 }
 
@@ -204,8 +205,9 @@ pub fn orient3d<T: ExactPredicates>(
 /// [domain](self#input-domain).
 ///
 /// **`a`, `b`, `c` must be in counterclockwise order.** In clockwise order, `Inside` and
-/// `Outside` are swapped. If they are collinear, the "circle" is their line, and the answer
-/// only tells whether `d` is on it.
+/// `Outside` are swapped. If they are collinear and distinct, the "circle" is their line, and
+/// the answer only tells whether `d` is on it. If two of them are equal, the answer is always
+/// [`CircleSide::On`], wherever `d` is.
 ///
 /// ```
 /// use geom_num::{CircleSide, incircle};

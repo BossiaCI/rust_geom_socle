@@ -89,9 +89,19 @@ pub fn approx_eq<T: Real>(a: T, b: T, tolerance: Tolerance<T>) -> bool {
     if a == b {
         return true;
     }
-    let difference = (a - b).abs();
     // Without this test, infinity ≤ rel × infinity would make it equal to any number.
-    difference.is_finite() && difference <= tolerance.abs.max(tolerance.rel * a.abs().max(b.abs()))
+    if !(a.is_finite() && b.is_finite()) {
+        return false;
+    }
+    let within =
+        |a: T, b: T, abs: T| (a - b).abs() <= abs.max(tolerance.rel * a.abs().max(b.abs()));
+    if (a - b).is_finite() {
+        within(a, b, tolerance.abs)
+    } else {
+        // The difference of two huge numbers overflows, not that of their halves.
+        let half = T::one() / (T::one() + T::one());
+        within(a * half, b * half, tolerance.abs * half)
+    }
 }
 
 /// Whether at most `max_ulps` representable values separate `a` and `b`.
@@ -137,6 +147,14 @@ mod tests {
         assert!(!approx_eq(f64::NAN, f64::NAN, tol));
         assert!(!approx_eq(f64::MAX, f64::MIN, tol));
         assert!(approx_eq(0.0, -0.0, Tolerance::default()));
+    }
+
+    #[test]
+    fn handles_differences_that_overflow() {
+        let eq = |abs, rel| approx_eq(f64::MAX, f64::MIN, Tolerance::new(abs, rel).unwrap());
+        assert!(eq(0.0, 2.0));
+        assert!(!eq(0.0, 1.9));
+        assert!(!eq(f64::MAX, 0.0));
     }
 
     #[test]

@@ -421,6 +421,17 @@ fn reversed_points_give_the_reversed_orientation() {
 }
 
 #[test]
+fn equal_points_define_no_circle() {
+    let (a, c) = ([0, 0], [1, 0]);
+    for d in [[0, 1], [0, -1], [9, 9]] {
+        assert_eq!(incircle(a, a, c, d), Some(CircleSide::On));
+    }
+    // Distinct collinear points: only the points of their line are `On`.
+    assert_eq!(incircle(a, c, [2, 0], [7, 0]), Some(CircleSide::On));
+    assert_ne!(incircle(a, c, [2, 0], [0, 1]), Some(CircleSide::On));
+}
+
+#[test]
 fn no_answer_outside_the_domain() {
     for bad in [
         f64::NAN,
