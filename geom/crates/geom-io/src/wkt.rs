@@ -237,6 +237,8 @@ impl<'a> Reader<'a> {
 
 /// Text of a geometry. Reading it back gives exactly the same coordinates.
 ///
+/// [`read`] refuses collections nested more than 32 times in each other.
+///
 /// Infinite and NaN coordinates are written as such, but no reader accepts them.
 #[must_use]
 pub fn write<T: Real + Display>(geometry: &Geometry<T>) -> String {

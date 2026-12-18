@@ -274,17 +274,32 @@ impl<T: Float> Arc<T> {
     /// Point at a fraction `t` of the arc: the ends for 0 and 1.
     #[must_use]
     pub fn at(&self, t: T) -> Point2<T> {
-        let (sin, cos) = (self.start_angle + self.sweep * t).sin_cos();
-        self.center + Vector2::new([cos, sin]) * self.radius
+        self.center + self.direction(t) * self.radius
+    }
+
+    /// Direction of a point of the arc from the center.
+    pub(crate) fn direction(&self, t: T) -> Vector2<T> {
+        let (sin, cos) = (self.reduced_start() + self.sweep * t).sin_cos();
+        Vector2::new([cos, sin])
+    }
+
+    /// Start angle, without the many turns that would hide the sweep.
+    fn reduced_start(&self) -> T {
+        if self.start_angle.abs() <= T::from_f64(16.0) {
+            return self.start_angle;
+        }
+        let (sin, cos) = self.start_angle.sin_cos();
+        sin.atan2(cos)
     }
 
     /// Whether the arc crosses the half-line from the center at this angle.
     pub(crate) fn covers_angle(&self, angle: T) -> bool {
         let turn = T::PI + T::PI;
+        let start = self.reduced_start();
         let from = if self.sweep < T::zero() {
-            self.start_angle + self.sweep
+            start + self.sweep
         } else {
-            self.start_angle
+            start
         };
         let offset = angle - from;
         offset - (offset / turn).floor() * turn <= self.sweep.abs()

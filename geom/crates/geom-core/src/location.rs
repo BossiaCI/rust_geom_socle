@@ -197,15 +197,16 @@ fn locate_in_any<'a, P, G: Contains<P> + 'a>(
     items: impl IntoIterator<Item = &'a G>,
     p: &P,
 ) -> Option<Location> {
-    let mut result = Location::Outside;
-    for item in items {
-        match item.locate(p)? {
-            Location::Inside => return Some(Location::Inside),
-            Location::Boundary => result = Location::Boundary,
-            Location::Outside => {}
-        }
-    }
-    Some(result)
+    // Looks at all elements, so that the order does not matter if one of them is invalid.
+    items
+        .into_iter()
+        .try_fold(Location::Outside, |result, item| {
+            Some(match (result, item.locate(p)?) {
+                (Location::Inside, _) | (_, Location::Inside) => Location::Inside,
+                (Location::Boundary, _) | (_, Location::Boundary) => Location::Boundary,
+                _ => Location::Outside,
+            })
+        })
 }
 
 impl<T: ExactPredicates> Contains<Point2<T>> for MultiPoint<T> {

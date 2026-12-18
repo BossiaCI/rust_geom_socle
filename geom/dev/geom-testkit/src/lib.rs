@@ -68,7 +68,12 @@ pub fn polygon() -> impl Strategy<Value = Polygon<f64>> {
 
 /// Simple star-shaped polygon whose corners have integer coordinates up to `size`.
 pub fn integer_star(size: i64) -> impl Strategy<Value = Polygon<i64>> {
-    let cross = |a: [i64; 2], b: [i64; 2]| a[0] * b[1] - a[1] * b[0];
+    let wide = |a: [i64; 2]| a.map(i128::from);
+    let cross = move |a, b| {
+        let ([ax, ay], [bx, by]) = (wide(a), wide(b));
+        ax * by - ay * bx
+    };
+    let dot = move |a, b: [i64; 2]| cross(a, [-b[1], b[0]]);
     vec([-size..=size, -size..=size], 4..=30)
         .prop_map(move |mut points| {
             // Around the origin, by angle, with one point per direction.
@@ -79,7 +84,7 @@ pub fn integer_star(size: i64) -> impl Strategy<Value = Polygon<i64>> {
                     .cmp(&is_below(b))
                     .then_with(|| 0.cmp(&cross(*a, *b)))
             });
-            points.dedup_by(|a, b| cross(*a, *b) == 0 && a[0] * b[0] + a[1] * b[1] > 0);
+            points.dedup_by(|a, b| cross(*a, *b) == 0 && dot(*a, *b) > 0);
             points
         })
         .prop_filter_map("the origin is not inside", move |points| {
