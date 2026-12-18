@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Read by scripts/fetch-data. The license below is that of the data, not of this file.
+name = "geoboundaries"
+title = "Administrative boundaries: Senegal, Ivory Coast, Kenya (ADM0 to ADM2)"
+group = "geodata"
+description = "Adjacent polygons for choropleth maps, spatial joins and topology checks. The license differs per file: see LICENSES.md."
+source = "https://www.geoboundaries.org/"
+license = "CC BY 3.0 IGO, CC BY 4.0 or public domain, per file"
+attribution = "geoBoundaries (Runfola et al. 2020) and the sources listed in LICENSES.md"
+
+[[file]]
+path = "SEN-ADM0.geojson"
+url = "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SEN/ADM0/geoBoundaries-SEN-ADM0.geojson"
+size = 448504
+sha256 = "08bb0fb6aad17b6969c7487e2f662110ab827b8e8e8ba36c5b8c4864ecd1d691"
+
+[[file]]
+path = "SEN-ADM1.geojson"
+url = "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SEN/ADM1/geoBoundaries-SEN-ADM1.geojson"
+size = 1121570
+sha256 = "598fa48e2158402074c2ae96870441d8803419db03f02cf872d464e166ad3b0b"
+
+[[file]]
+path = "SEN-ADM2.geojson"
+url = "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SEN/ADM2/geoBoundaries-SEN-ADM2.geojson"
+size = 1949509
+sha256 = "3cb434c87fb53e2c02679e7b6793da2dc39f71939fca8574f841b07b67e1f46b"
+
+[[file]]
+path = "CIV-ADM0.geojson"
+url = "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CIV/ADM0/geoBoundaries-CIV-ADM0.geojson"
+size = 69134
+sha256 = "2b9582760454198ca21c614c5a78538e8dbe65a0b0bbdd276aaea497b5aca83b"
+
+[[file]]
+path = "CIV-ADM1.geojson"
+url = "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CIV/ADM1/geoBoundaries-CIV-ADM1.geojson"
+size = 1851151
+sha256 = "5d071544aace8d4d0b4859b22221ae598b88cb3b9565c761ef63d365e60b75f5"
+
+[[file]]
+path = "CIV-ADM2.geojson"
+url = "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CIV/ADM2/geoBoundaries-CIV-ADM2.geojson"
+size = 2810508
+sha256 = "3099f0ffa2812f0cd3e4c9aad2b870ed65efcff6875f83775a610ae810c935e0"
+
+[[file]]
+path = "KEN-ADM0.geojson"
+url = "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/KEN/ADM0/geoBoundaries-KEN-ADM0.geojson"
+size = 1333804
+sha256 = "d887bfeece119fa92b9d561bf28781b083819f6a7764483d63e4e92aa10e2118"
+
+[[file]]
+path = "KEN-ADM1.geojson"
+url = "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/KEN/ADM1/geoBoundaries-KEN-ADM1.geojson"
+size = 7955858
+sha256 = "5daff5ae86c21c1b1ade354d03e33941cb248e67f460c5d74aaa4290a4bc6112"
+
+[[file]]
+path = "KEN-ADM2.geojson"
+url = "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/KEN/ADM2/geoBoundaries-KEN-ADM2.geojson"
+size = 10888579
+sha256 = "5aad558bf35bbd549efe5c29195f06a5cf7815054cb67d8c019a7ec0c1c7960e"

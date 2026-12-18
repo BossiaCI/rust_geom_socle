@@ -111,15 +111,15 @@ rust_geom_socle/
 
 ### 2.4 Données de test
 
-- Aucun jeu volumineux dans git. `scripts/fetch-data` télécharge, vérifie le `sha256` et met en cache.
+- Aucun jeu volumineux dans git. `scripts/fetch-data` télécharge, vérifie le `sha256` et met en cache. Sans argument, il liste les jeux ; `--group reference` ne prend que les jeux de test (sans les données cartographiques).
 - Corpus initial :
-  - extraits OSM (Geofabrik) : Sénégal, Côte d'Ivoire, Kenya ;
+  - extraits OSM (Geofabrik, instantanés du 1er janvier 2026) : Sénégal et Gambie, Côte d'Ivoire, Kenya ;
   - Natural Earth ;
   - limites administratives (geoBoundaries) ;
-  - MNT Copernicus GLO-30 (quelques dalles) ;
+  - MNT Copernicus GLO-30 (dalles de Dakar, d'Abidjan et du mont Kenya) ;
   - tests XML de JTS, jeux de test de GeographicLib ;
-  - modèles 3D Stanford et Thingi10k.
-- Licences des données listées dans `data/manifests/LICENSES.md` (ODbL pour OSM : attribution obligatoire dans les applications).
+  - 8 modèles 3D Thingi10K du domaine public. Les modèles de Stanford sont écartés : leur licence interdit l'usage commercial.
+- Licences des données listées dans `data/manifests/LICENSES.md`, avec les règles d'ajout d'un jeu (ODbL pour OSM : attribution obligatoire dans les applications).
 
 ### 2.5 Méthode de travail
 

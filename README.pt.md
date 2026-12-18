@@ -12,6 +12,7 @@ Um núcleo geométrico escrito em Rust (`geom`) e as aplicações construídas s
 |---|---|---|
 | `geom/` | Workspace 1: núcleo `geom`, `no_std`, destinado ao crates.io | MIT OR Apache-2.0 |
 | `apps/` | Workspace 2: plataforma comum (`plat-*`), ferramentas de dados, aplicações | AGPL-3.0-only (licença comercial disponível) |
+| `data/` | Manifestos e [licenças](data/manifests/LICENSES.md) dos dados de teste (os dados não estão no git) | conforme o conjunto |
 | `docs/` | Roteiro, planos, decisões de arquitetura (`adr/`), glossário | — |
 | `scripts/` | Ferramentas do repositório (verificação de camadas, download de dados...) | — |
 
@@ -33,6 +34,10 @@ python3 ../scripts/check-layers.py Cargo.toml
 cd apps
 cargo clippy --workspace --all-targets -- -D warnings
 cargo nextest run --workspace
+
+# Dados de teste (a partir da raiz): lista e depois download dos conjuntos de referência (141 MB)
+scripts/fetch-data
+scripts/fetch-data --group reference
 ```
 
 A toolchain está fixada em `rust-toolchain.toml` e o rustup instala-a automaticamente. As ferramentas da CI instalam-se com `cargo install --locked cargo-nextest cargo-deny cargo-llvm-cov`.

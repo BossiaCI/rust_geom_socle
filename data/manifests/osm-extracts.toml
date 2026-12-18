@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Read by scripts/fetch-data. The license below is that of the data, not of this file.
+name = "osm-extracts"
+title = "OpenStreetMap extracts: Senegal and Gambia, Ivory Coast, Kenya"
+group = "geodata"
+description = "Input of osm-import, tiler and the map and GIS applications. Geofabrik snapshots of 2026-01-01, which do not change, unlike the -latest files."
+source = "https://download.geofabrik.de/africa.html"
+license = "ODbL-1.0"
+attribution = "© OpenStreetMap contributors"
+
+[[file]]
+path = "senegal-and-gambia-260101.osm.pbf"
+url = "https://download.geofabrik.de/africa/senegal-and-gambia-260101.osm.pbf"
+size = 103417881
+sha256 = "8e4ad8c44adc56d8aee547223a3887a34d3a3e71b5aeb8d15d49fccb50a377ab"
+
+[[file]]
+path = "ivory-coast-260101.osm.pbf"
+url = "https://download.geofabrik.de/africa/ivory-coast-260101.osm.pbf"
+size = 81394785
+sha256 = "70ceee7463a0ec1c9506b957dfc214ae153b6aabd32ebae2e591874000630870"
+
+[[file]]
+path = "kenya-260101.osm.pbf"
+url = "https://download.geofabrik.de/africa/kenya-260101.osm.pbf"
+size = 331263385
+sha256 = "58a74f7034e1512951f413bcbde258bf5c3d13535f59523c779a3e5e3896fac3"

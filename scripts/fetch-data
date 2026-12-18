@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""Downloads the test and reference data described in data/manifests/*.toml.
+
+Nothing large is committed (PLAN-GLOBAL.md §2.4): each manifest pins the URL, size and
+SHA-256 of every file. Files are checked, then stored in data/cache/<dataset>/<path>.
+
+    scripts/fetch-data                      list the datasets, their size and cache state
+    scripts/fetch-data jts copernicus-dem   download these datasets
+    scripts/fetch-data --group reference    download one group (reference, geodata)
+    scripts/fetch-data --all                download everything
+    scripts/fetch-data --check [NAME...]    verify the cache, without network access
+    scripts/fetch-data --validate           check the manifests only (used in CI)
+
+Interrupted downloads resume where they stopped. GEOM_DATA_DIR overrides the cache folder.
+To add a file, write its entry without size and sha256: the script downloads it, prints
+both values and fails. Exit code 1 on error. Standard library only (Python >= 3.8).
+"""
+import argparse
+import concurrent.futures
+import hashlib
+import http.client
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parent.parent
+MANIFESTS = ROOT / "data" / "manifests"
+CACHE = Path(os.environ.get("GEOM_DATA_DIR") or ROOT / "data" / "cache")
+
+GROUPS = ("reference", "geodata")
+DATASET_KEYS = {"name", "title", "group", "description", "source", "license", "attribution"}
+FILE_KEYS = {"path", "url", "size", "sha256"}
+SCHEMES = ("https",)
+ATTEMPTS = 4
+RETRY_DELAY = 2.0  # seconds, doubled after each failed attempt
+TIMEOUT = 60
+CHUNK = 1 << 20
+
+
+class DataError(Exception):
+    """Error reported to the user without a traceback."""
+
+
+# --- Manifests ---------------------------------------------------------------------------
+
+
+def parse_subset(text):
+    """Parses the TOML subset used by the manifests, for Python < 3.11 (no tomllib).
+
+    Supported: comments, `key = value` with a basic string or an integer on one line, and
+    `[[file]]` tables. Anything else is an error, so that manifests stay in the subset.
+    """
+    root = {}
+    table = root
+    for number, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line == "[[file]]":
+            table = {}
+            root.setdefault("file", []).append(table)
+            continue
+        match = re.fullmatch(r'([A-Za-z0-9_-]+)\s*=\s*("(?:[^"\\]|\\["\\])*"|\d+)', line)
+        if not match:
+            raise DataError(f"line {number}: unsupported syntax: {line}")
+        key, value = match.groups()
+        if key in table:
+            raise DataError(f"line {number}: duplicate key {key}")
+        table[key] = json.loads(value)
+    return root
+
+
+def check_manifest(data, stem):
+    """Returns the list of problems found in a parsed manifest."""
+    problems = []
+    keys = set(data) - {"file"}
+    if keys != DATASET_KEYS:
+        problems.append(f"missing or unknown keys: {sorted(keys ^ DATASET_KEYS)}")
+    if data.get("name") != stem:
+        problems.append(f"name must be the file name: {stem}")
+    if data.get("group") not in GROUPS:
+        problems.append(f"group must be one of {', '.join(GROUPS)}")
+    if not data.get("file"):
+        problems.append("no [[file]] entry")
+    seen = set()
+    for entry in data.get("file", []):
+        path = entry.get("path", "")
+        pure = PurePosixPath(path)
+        if set(entry) - FILE_KEYS or not {"path", "url"} <= set(entry):
+            problems.append(f"{path or '?'}: keys must be path, url, size, sha256")
+        # The path is joined to the cache folder: it must not be able to leave it.
+        if not path or pure.is_absolute() or str(pure) != path or re.search(r"\.\.|[\\:]", path):
+            problems.append(f"{path or '?'}: path must be relative and normalized")
+        if path.lower() in seen:  # Case-insensitive file systems (macOS, Windows).
+            problems.append(f"{path}: duplicate path")
+        seen.add(path.lower())
+        if urllib.parse.urlsplit(entry.get("url", "")).scheme not in SCHEMES:
+            problems.append(f"{path}: the URL must use https")
+        if "sha256" in entry and not re.fullmatch(r"[0-9a-f]{64}", str(entry["sha256"])):
+            problems.append(f"{path}: sha256 must be 64 lowercase hexadecimal digits")
+        if not isinstance(entry.get("size", 0), int):
+            problems.append(f"{path}: size must be an integer")
+    return problems
+
+
+def load_manifests(folder):
+    datasets = {}
+    for file in sorted(folder.glob("*.toml")):
+        try:
+            data = parse_subset(file.read_text(encoding="utf-8"))
+        except DataError as e:
+            raise DataError(f"{file.name}: {e}") from None
+        problems = check_manifest(data, file.stem)
+        if problems:
+            raise DataError("\n".join(f"{file.name}: {p}" for p in problems))
+        datasets[file.stem] = data
+    if not datasets:
+        raise DataError(f"no manifest in {folder}")
+    return datasets
+
+
+def validate(folder):
+    """Stricter checks for CI: every file is pinned, every dataset has its license listed."""
+    datasets = load_manifests(folder)
+    licenses = (folder / "LICENSES.md").read_text(encoding="utf-8")
+    problems = []
+    for name, data in datasets.items():
+        if f"`{name}`" not in licenses:
+            problems.append(f"{name}: not listed in LICENSES.md")
+        for entry in data["file"]:
+            if not {"size", "sha256"} <= set(entry):
+                problems.append(f"{name}/{entry['path']}: size and sha256 are required")
+    try:
+        import tomllib  # Python >= 3.11
+    except ImportError:
+        pass
+    else:
+        for name, data in datasets.items():
+            if tomllib.loads((folder / f"{name}.toml").read_text(encoding="utf-8")) != data:
+                problems.append(f"{name}: not read the same way by a full TOML parser")
+    if problems:
+        raise DataError("\n".join(problems))
+    return datasets
+
+
+# --- Files -------------------------------------------------------------------------------
+
+
+def sha256_of(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(CHUNK), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def is_valid(path, entry):
+    return (
+        path.is_file()
+        and path.stat().st_size == entry.get("size")
+        and sha256_of(path) == entry.get("sha256")
+    )
+
+
+class HttpsRedirects(urllib.request.HTTPRedirectHandler):
+    """Refuses redirects to anything but the allowed schemes."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urllib.parse.urlsplit(newurl).scheme not in SCHEMES:
+            raise DataError(f"redirect to a URL that is not https: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def transfer(url, part, size):
+    """Appends to `part` what is missing from it. Raises OSError if the transfer fails."""
+    start = part.stat().st_size if part.exists() else 0
+    if size is not None and start == size:
+        return
+    request = urllib.request.Request(url, headers={"User-Agent": "geom-fetch-data"})
+    if start:
+        request.add_header("Range", f"bytes={start}-")
+    opener = urllib.request.build_opener(HttpsRedirects)
+    with opener.open(request, timeout=TIMEOUT) as response:
+        resumed = (response.headers.get("Content-Range") or "").startswith(f"bytes {start}-")
+        if response.status != 206 or not resumed:
+            start = 0  # The server ignored the range and sends the whole file.
+        with open(part, "ab" if start else "wb") as out:
+            received = start
+            for chunk in iter(lambda: response.read(CHUNK), b""):
+                received += len(chunk)
+                if size is not None and received > size:
+                    raise DataError(f"larger than the expected {size} bytes: {url}")
+                out.write(chunk)
+        if size is not None and received < size:
+            raise OSError(f"connection closed after {received} of {size} bytes")
+
+
+def download(url, part, size):
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return transfer(url, part, size)
+        except urllib.error.HTTPError as e:
+            if e.code == 416:  # The partial file does not match the remote one.
+                part.unlink()
+            elif e.code < 500 and e.code not in (408, 429):
+                raise DataError(f"HTTP {e.code}: {url}") from None
+            error = e
+        except (OSError, http.client.HTTPException) as e:
+            error = e
+        if attempt < ATTEMPTS:
+            time.sleep(RETRY_DELAY * 2 ** (attempt - 1))
+    raise DataError(f"{url}: {error} ({ATTEMPTS} attempts; run again to resume)")
+
+
+def fetch_file(target, entry):
+    """Downloads one file if needed. Returns whether it was downloaded."""
+    if is_valid(target, entry):
+        return False
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_name(target.name + ".part")
+    size = entry.get("size")
+    if size is None or (part.exists() and part.stat().st_size > size):
+        part.unlink(missing_ok=True)
+    download(entry["url"], part, size)
+    digest = sha256_of(part)
+    if digest != entry.get("sha256"):
+        found = f'size = {part.stat().st_size}\nsha256 = "{digest}"'
+        part.unlink()
+        if "sha256" not in entry:
+            raise DataError(f"not pinned yet; after reviewing the file, add:\n{found}")
+        raise DataError(f"unexpected content, file rejected. Received:\n{found}")
+    os.replace(part, target)
+    return True
+
+
+# --- Commands ----------------------------------------------------------------------------
+
+
+def megabytes(size):
+    return f"{size / 1e6:.1f} MB"
+
+
+def total(data):
+    return sum(entry.get("size", 0) for entry in data["file"])
+
+
+def list_datasets(datasets):
+    for name, data in datasets.items():
+        # Sizes only: --check verifies the contents.
+        present = 0
+        for entry in data["file"]:
+            path = CACHE / name / entry["path"]
+            present += path.is_file() and path.stat().st_size == entry.get("size")
+        count = len(data["file"])
+        state = "cached" if present == count else f"{present}/{count} files"
+        print(f"{name:<20} {data['group']:<10} {megabytes(total(data)):>9}  {state:<13} {data['title']}")
+    print(f"\nTotal: {megabytes(sum(map(total, datasets.values())))}. Cache: {CACHE}")
+    print("Download: scripts/fetch-data NAME... | --group GROUP | --all")
+
+
+def check(datasets):
+    errors = 0
+    for name, data in datasets.items():
+        bad = [e["path"] for e in data["file"] if not is_valid(CACHE / name / e["path"], e)]
+        errors += len(bad)
+        print(f"{name}: {'OK' if not bad else f'{len(bad)} missing or invalid files'}")
+        for path in bad[:10]:
+            print(f"  {path}")
+    return errors
+
+
+def fetch(datasets):
+    errors = 0
+    for name, data in datasets.items():
+        print(f"{name}: {len(data['file'])} files, {megabytes(total(data))}", flush=True)
+        done = 0
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            jobs = {pool.submit(fetch_file, CACHE / name / e["path"], e): e for e in data["file"]}
+            for job in concurrent.futures.as_completed(jobs):
+                path = jobs[job]["path"]
+                try:
+                    if job.result():
+                        done += 1
+                        if len(jobs) <= 20:
+                            print(f"  downloaded {path}", flush=True)
+                except (DataError, OSError) as e:
+                    errors += 1
+                    print(f"  ERROR {path}: {e}", file=sys.stderr, flush=True)
+        print(f"  {done} downloaded, license: {data['license']}")
+    return errors
+
+
+def select(datasets, names, group):
+    unknown = [n for n in names if n not in datasets]
+    if unknown:
+        raise DataError(f"unknown dataset: {', '.join(unknown)}. Known: {', '.join(datasets)}")
+    if not names and not group:
+        return datasets
+    return {n: d for n, d in datasets.items() if n in names or d["group"] == group}
+
+
+def main(argv=None):
+    summary, _, details = __doc__.partition("\n")
+    parser = argparse.ArgumentParser(
+        prog="fetch-data",
+        description=summary,
+        epilog=details,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("names", nargs="*", metavar="NAME", help="dataset names")
+    parser.add_argument("--group", choices=GROUPS, help="select a group of datasets")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--all", action="store_true", help="download every dataset")
+    mode.add_argument("--check", action="store_true", help="verify the cache, offline")
+    mode.add_argument("--validate", action="store_true", help="check the manifests only")
+    args = parser.parse_args(argv)
+    if (args.all or args.validate) and (args.names or args.group):
+        parser.error("--all and --validate apply to every dataset")
+    try:
+        if args.validate:
+            print(f"{len(validate(MANIFESTS))} manifests OK")
+            return 0
+        datasets = load_manifests(MANIFESTS)
+        selected = select(datasets, args.names, args.group)
+        if args.check:
+            return 1 if check(selected) else 0
+        if args.all or args.names or args.group:
+            return 1 if fetch(selected) else 0
+        list_datasets(datasets)
+        return 0
+    except DataError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("interrupted; run again to resume", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())
