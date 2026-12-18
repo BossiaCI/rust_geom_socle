@@ -2,7 +2,7 @@
 
 > **Summary (EN)** — Algorithms are generic and statically dispatched. Heterogeneous collections use a `#[non_exhaustive] enum Geometry<T>` (2D first). `dyn Trait` is reserved for boundaries such as FFI and plugins.
 
-- **Statut** : proposé (2026-12-17), à accepter avant J3
+- **Statut** : accepté (2026-12-18)
 - **Concerne** : `geom-core`, `geom-algo`, `geom-io`
 
 ## Contexte
