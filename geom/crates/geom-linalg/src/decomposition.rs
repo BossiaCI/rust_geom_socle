@@ -60,21 +60,41 @@ impl<T: Real, const N: usize> Lu<T, N> {
     /// Determinant of A.
     #[must_use]
     pub fn determinant(&self) -> T {
-        let sign = if self.odd_permutation {
+        let mut factors = self.factors.diagonal().to_array();
+        let mut product = if self.odd_permutation {
             -T::one()
         } else {
             T::one()
         };
-        (0..N).fold(sign, |product, i| product * self.factors[(i, i)])
+        // Multiplies large numbers by small ones first: a partial product only overflows or
+        // underflows if the determinant does.
+        for k in 0..N {
+            let is_large = product.abs() >= T::one();
+            let next = (k + 1..N).fold(k, |best, i| {
+                if (factors[i].abs() < factors[best].abs()) == is_large {
+                    i
+                } else {
+                    best
+                }
+            });
+            factors.swap(k, next);
+            product = product * factors[k];
+        }
+        product
     }
 
-    /// Solution x of A x = b, or `None` if A is singular or the solution overflows.
+    /// Solution x of A x = b, or `None` if A is singular or not finite, or if a computation
+    /// overflows.
     ///
     /// Only an exactly singular decomposition is detected: if A is nearly singular, the
     /// solution may be far from the exact one.
     #[must_use]
     pub fn solve(&self, b: Vector<T, N>) -> Option<Vector<T, N>> {
         let m = &self.factors;
+        // Dividing by an infinite pivot would give a false zero.
+        if !m.is_finite() {
+            return None;
+        }
         let mut x = Vector::new(self.rows.map(|r| b[r]));
         for r in 0..N {
             x[r] = (0..r).fold(x[r], |sum, c| sum - m[(r, c)] * x[c]);
@@ -114,7 +134,9 @@ impl<T: Float, const R: usize, const C: usize> Matrix<T, R, C> {
     /// QR decomposition by Householder reflections.
     #[must_use]
     pub fn qr(&self) -> Qr<T, R, C> {
-        let mut r = *self;
+        // Elements of at most 1: neither the reflections nor their products overflow.
+        let scale = scale_of(self);
+        let mut r = self.map(|x| x / scale);
         let mut q_transposed = Matrix::<T, R, R>::identity();
         let two = T::one() + T::one();
         for k in 0..C.min(R.saturating_sub(1)) {
@@ -140,7 +162,7 @@ impl<T: Float, const R: usize, const C: usize> Matrix<T, R, C> {
         }
         Qr {
             q: q_transposed.transpose(),
-            r,
+            r: r * scale,
         }
     }
 }
@@ -161,10 +183,15 @@ fn reflect<T: Float, const R: usize, const C: usize>(
 
 impl<T: Float, const R: usize, const C: usize> Qr<T, R, C> {
     /// Vector x that minimizes the length of A x − b, or `None` if the columns of A are
-    /// exactly dependent or the solution overflows. Does not compile if R < C.
+    /// dependent up to rounding, or if the solution overflows. Does not compile if R < C.
     #[must_use]
     pub fn solve_least_squares(&self, b: Vector<T, R>) -> Option<Vector<T, C>> {
         const { assert!(R >= C, "fewer equations than unknowns") };
+        // What a column adds to the previous ones, compared to its own length.
+        let noise = T::from_f64(16.0) * T::EPSILON;
+        if (0..C).any(|i| self.r[(i, i)].abs() <= noise * self.r.column(i).norm()) {
+            return None;
+        }
         let projected = self.q.transpose() * b;
         let mut x = Vector::new(array::from_fn(|i| projected[i]));
         for r in (0..C).rev() {
@@ -234,15 +261,15 @@ impl<T: Float, const N: usize> Matrix<T, N, N> {
     /// Eigenvalues and eigenvectors of a symmetric matrix (Jacobi), or `None` if an element
     /// is infinite or NaN.
     ///
-    /// Only the elements on and above the diagonal are read: the matrix is assumed to be
-    /// symmetric.
+    /// The matrix is assumed to be symmetric: elements below the diagonal are ignored.
     #[must_use]
     pub fn symmetric_eigen(&self) -> Option<SymmetricEigen<T, N>> {
-        if !self.is_finite() {
+        let mut m = Self::from_fn(|r, c| self[(r.min(c), r.max(c))]);
+        if !m.is_finite() {
             return None;
         }
-        let scale = scale_of(self);
-        let mut m = Self::from_fn(|r, c| self[(r.min(c), r.max(c))] / scale);
+        let scale = scale_of(&m);
+        m = m.map(|x| x / scale);
         let mut vectors = Self::identity();
         for _ in 0..MAX_SWEEPS {
             let mut converged = true;
@@ -325,7 +352,7 @@ impl<T: Float, const N: usize> Matrix<T, N, N> {
 }
 
 /// Divisor that brings the largest element to 1, so that no square overflows or underflows.
-fn scale_of<T: Real, const N: usize>(m: &Matrix<T, N, N>) -> T {
+fn scale_of<T: Real, const R: usize, const C: usize>(m: &Matrix<T, R, C>) -> T {
     let scale = m.max_norm();
     if scale > T::zero() { scale } else { T::one() }
 }

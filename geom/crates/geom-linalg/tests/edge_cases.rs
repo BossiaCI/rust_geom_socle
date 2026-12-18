@@ -130,12 +130,15 @@ fn svd_of_singular_matrices() {
 #[test]
 fn eigenvalues() {
     // Only the upper triangle is read.
-    let m = Matrix::from_rows([[2.0, 1.0], [NAN, 2.0]]);
-    assert_eq!(m.symmetric_eigen(), None, "NaN is still refused");
-    let eigen = Matrix::from_rows([[2.0, 1.0], [99.0, 2.0]])
-        .symmetric_eigen()
-        .unwrap();
-    assert!((eigen.values - Vector::new([3.0, 1.0])).norm() < 1e-14);
+    for ignored in [1.0, 99.0, 1e100, NAN] {
+        let m = Matrix::from_rows([[2.0, 1.0], [ignored, 2.0]]);
+        let eigen = m.symmetric_eigen().unwrap();
+        assert!((eigen.values - Vector::new([3.0, 1.0])).norm() < 1e-14);
+    }
+    assert_eq!(
+        Matrix::from_rows([[2.0, NAN], [1.0, 2.0]]).symmetric_eigen(),
+        None
+    );
     let zero = Matrix3::<f64>::zero().symmetric_eigen().unwrap();
     assert_eq!(
         (zero.values, zero.vectors),
@@ -150,6 +153,15 @@ fn dependent_columns_have_no_least_squares_solution() {
         m.qr().solve_least_squares(Vector::new([1.0, 1.0, 1.0])),
         None
     );
+    // Not aligned with an axis: rounding leaves a tiny pivot instead of zero.
+    for scale in [1e-100, 1.0, 1e100] {
+        let m = Matrix::from_rows([[1.0, 1.0], [2.0, 2.0]]) * scale;
+        assert_eq!(m.qr().solve_least_squares(Vector::new([1.0, 0.0])), None);
+    }
+    // Columns in different units are not dependent.
+    let m = Matrix::from_rows([[1.0, 0.0], [1.0, 1e-30]]);
+    let x = m.qr().solve_least_squares(Vector::new([1.0, 2.0])).unwrap();
+    assert!((x - Vector::new([1.0, 1e30])).norm() < 1e16);
 }
 
 #[test]
@@ -166,19 +178,20 @@ fn quaternion_units() {
 #[test]
 fn special_rotations() {
     let z = UnitVector::axis(2).unwrap();
-    let quarter = UnitQuaternion::from_axis_angle(z, FRAC_PI_2);
+    let quarter = UnitQuaternion::from_axis_angle(z, FRAC_PI_2).unwrap();
     let (x, y) = (Vector3::new([1.0, 0.0, 0.0]), Vector3::new([0.0, 1.0, 0.0]));
     assert!((quarter.rotate(x) - y).norm() < 1e-15);
     assert_eq!(UnitQuaternion::<f64>::identity().to_axis_angle(), None);
     // Three quarters of a turn are one quarter around the opposite axis.
     let (axis, angle) = UnitQuaternion::from_axis_angle(z, 1.5 * PI)
+        .unwrap()
         .to_axis_angle()
         .unwrap();
     assert!((angle - FRAC_PI_2).abs() < 1e-15);
     assert_eq!(axis, -z);
     // Half turns: the trace of the matrix is the smallest possible.
     for i in 0..3 {
-        let half = UnitQuaternion::from_axis_angle(UnitVector::axis(i).unwrap(), PI);
+        let half = UnitQuaternion::from_axis_angle(UnitVector::axis(i).unwrap(), PI).unwrap();
         let back = UnitQuaternion::from_matrix(&half.to_matrix()).unwrap();
         assert!((back.into_quaternion().dot(half.into_quaternion()).abs() - 1.0).abs() < 1e-15);
     }
@@ -255,4 +268,80 @@ fn single_precision() {
     let svd = m.svd().unwrap();
     assert!((eigen.values - svd.values).max_norm() < 1e-5);
     assert!((m.qr().q.transpose() * m.qr().q - identity).max_norm() < 1e-6);
+}
+
+#[test]
+fn lu_that_overflows_has_no_solution() {
+    // The elimination computes 1e308 + 1e308.
+    let m = Matrix::from_rows([[1e308, 1e308], [-1e308, 1e308]]);
+    assert_eq!(m.lu().solve(Vector::new([1.0, 0.0])), None);
+    assert_eq!(m.inverse(), None);
+    assert_eq!(Matrix::from_rows([[f64::INFINITY]]).inverse(), None);
+}
+
+#[test]
+fn qr_of_huge_matrices() {
+    for (a, b) in [(8e307, 6e307), (7e307, 7e307)] {
+        let m = Matrix::from_rows([[a, -b], [b, a]]);
+        let qr = m.qr();
+        assert_eq!(qr.r[(1, 0)], 0.0);
+        assert!((qr.q * qr.r - m).max_norm() < 1e-14 * a);
+    }
+}
+
+#[test]
+fn determinants_do_not_overflow_on_the_way() {
+    let (big, small) = (1e200, 1e-200);
+    let det3 = |d: [f64; 3]| Matrix::from_diagonal(Vector::new(d)).determinant();
+    let det4 = |d: [f64; 4]| Matrix::from_diagonal(Vector::new(d)).determinant();
+    let close = |a: f64, b: f64| (a / b - 1.0).abs() < 1e-14;
+    for k in 0..3 {
+        let (mut up, mut down) = ([big; 3], [small; 3]);
+        (up[k], down[k]) = (small, big);
+        assert!(close(det3(up), big) && close(det3(down), small));
+    }
+    assert!(close(det4([big, big, small, small]), 1.0));
+    assert!(close(det4([small, -small, big, big]), -1.0));
+    assert_eq!(det3([big, 0.0, big]), 0.0);
+}
+
+#[test]
+fn extrapolation_between_equal_points_does_not_move() {
+    let p = Point2::new([1e308, -1e308]);
+    for t in [-5.0, 0.0, 0.5, 1.0, 2.0] {
+        assert!((p.lerp(p, t) - p).norm() <= 1e293);
+    }
+    let (a, b) = (Point2::new([1.0, 2.0]), Point2::new([5.0, 4.0]));
+    assert_eq!(a.lerp(b, 2.0), Point2::new([9.0, 6.0]));
+    assert_eq!(a.lerp(b, -1.0), Point2::new([-3.0, 0.0]));
+}
+
+#[test]
+fn rotations_of_huge_vectors() {
+    let half_turn = Quaternion::new(0.0, 0.0, 0.0, 1.0).normalize().unwrap();
+    let v = Vector3::new([1e308, 0.0, 0.0]);
+    assert_eq!(half_turn.rotate(v), -v);
+}
+
+#[test]
+fn angles_must_be_finite() {
+    let z = UnitVector::axis(2).unwrap();
+    for angle in [NAN, f64::INFINITY] {
+        assert_eq!(UnitQuaternion::from_axis_angle(z, angle), None);
+    }
+}
+
+#[test]
+fn normals_with_a_huge_inverse() {
+    let a = 1.0 / 1.7e308;
+    let f = Affine::from_linear(Matrix::from_rows([[a, -a], [0.0, a]]));
+    let normal = Vector::new([1.0, 1.0]).normalize().unwrap();
+    let expected = Vector::new([1.0, 2.0]) / 5_f64.sqrt();
+    assert!((f.apply_normal(normal).unwrap().into_vector() - expected).norm() < 1e-14);
+}
+
+#[test]
+fn zero_divisor_in_dimension_zero() {
+    let f = geom_linalg::Projective::<f64, 0, 1>::from_matrix(Matrix::zero());
+    assert_eq!(f.apply_point(Point::new([])), None);
 }

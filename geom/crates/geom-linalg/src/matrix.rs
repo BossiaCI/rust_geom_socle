@@ -167,10 +167,24 @@ impl<T: Real, const N: usize> Matrix<T, N, N> {
         match N {
             0 => T::one(),
             1 => m(0, 0),
-            2 => minor(0, 1),
-            3 => m(0, 2) * minor(1, 2) - m(1, 2) * minor(0, 2) + m(2, 2) * minor(0, 1),
+            2 if self.has_safe_products() => minor(0, 1),
+            3 if self.has_safe_products() => {
+                m(0, 2) * minor(1, 2) - m(1, 2) * minor(0, 2) + m(2, 2) * minor(0, 1)
+            }
             _ => self.lu().determinant(),
         }
+    }
+
+    /// Whether no product of three elements can overflow, or underflow and lose digits.
+    fn has_safe_products(&self) -> bool {
+        let elements = self.columns.as_flattened().iter().map(|x| x.abs());
+        let (min, max) = elements.fold((T::one(), T::one()), |(min, max), x| {
+            (if x > T::zero() { min.min(x) } else { min }, max.max(x))
+        });
+        let largest = max * max * max;
+        // Room for the sum of six products.
+        let is_small = (largest / T::EPSILON).is_finite();
+        is_small && min * min * min * T::EPSILON >= T::MIN_POSITIVE
     }
 
     /// LU decomposition with partial pivoting.

@@ -108,7 +108,10 @@ impl<T: Float, const N: usize> Affine<T, N> {
     /// `None` if the linear part is not invertible. Inverts the matrix on each call.
     #[must_use]
     pub fn apply_normal(&self, normal: UnitVector<T, N>) -> Option<UnitVector<T, N>> {
-        (self.linear.inverse()?.transpose() * normal.into_vector()).normalize()
+        let inverse = self.linear.inverse()?;
+        // Only the direction matters: elements of at most 1 do not overflow.
+        let scale = inverse.max_norm();
+        (inverse.map(|x| x / scale).transpose() * normal.into_vector()).normalize()
     }
 }
 
@@ -121,7 +124,7 @@ impl<T: Float> Affine<T, 2> {
     }
 }
 
-impl<T: Scalar> From<UnitQuaternion<T>> for Affine<T, 3> {
+impl<T: Real> From<UnitQuaternion<T>> for Affine<T, 3> {
     fn from(rotation: UnitQuaternion<T>) -> Self {
         Self::from_linear(rotation.to_matrix())
     }
@@ -202,8 +205,9 @@ impl<T: Real, const N: usize, const M: usize> Projective<T, N, M> {
     pub fn apply_point(&self, p: Point<T, N>) -> Option<Point<T, N>> {
         let (image, w) = self.apply_homogeneous(p.to_vector(), T::one());
         let image = Point::new((image / w).to_array());
-        // A zero w gives an infinity or NaN; an infinite w would give a false zero.
-        (image.is_finite() && w.is_finite()).then_some(image)
+        // An infinite w would give a false zero. A zero w gives an infinity or NaN, except in
+        // dimension 0.
+        (image.is_finite() && w.is_finite() && w != T::zero()).then_some(image)
     }
 
     /// Image of a small displacement `v` at the point `p`: the differential of the
