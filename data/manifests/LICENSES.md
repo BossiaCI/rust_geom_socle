@@ -12,7 +12,7 @@ None of this data is in the repository: [`scripts/fetch-data`](../../scripts/fet
 |---|---|---|
 | `osm-extracts` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | **Show "© OpenStreetMap contributors"** with a link to <https://www.openstreetmap.org/copyright>. A database derived from OSM and distributed, such as an offline package, must be offered under the ODbL. |
 | `natural-earth` | [Public domain](https://www.naturalearthdata.com/about/terms-of-use/) | None. |
-| `geoboundaries` | Per file, see below | Credit the source of each file. |
+| `geoboundaries` | Per file, see below | For the CC BY files, the notices listed below. |
 | `copernicus-dem` | [Copernicus DEM GLO-30 license](https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model) | Show the notice below. |
 | `jts` | [EPL 2.0 or EDL 1.0 (BSD 3-Clause)](https://github.com/locationtech/jts/blob/1.20.0/LICENSES.md) | Keep the license notice. Never copied into this repository. |
 | `geodesy-short` | [CC0 1.0](https://doi.org/10.5281/zenodo.32156) | None. Subset of `geodesy`. |
@@ -42,6 +42,15 @@ Licenses and sources as given by the geoBoundaries API (gbOpen release) on 2026-
 | `KEN-ADM0` | 2020 | Public domain | RCMRD GeoPortal, geoBoundaries |
 | `KEN-ADM1` | 2020 | Public domain | RCMRD GeoPortal, Africa GeoPortal |
 | `KEN-ADM2` | 2020 | CC BY 3.0 IGO | IEBC, OCHA ROSEA |
+
+When a CC BY file, or a product made from it, is distributed, show together ([CC BY 4.0, section 3(a)](https://creativecommons.org/licenses/by/4.0/legalcode), [CC BY 3.0 IGO, section 4](https://creativecommons.org/licenses/by/3.0/igo/legalcode)):
+
+- the source given in the table, the title of the file, and a link to geoBoundaries;
+- the name of the license and a link to it: <https://creativecommons.org/licenses/by/4.0/> or <https://creativecommons.org/licenses/by/3.0/igo/>;
+- whether the data was modified (simplified, reprojected, cut into tiles...);
+- any copyright, license or warranty notice supplied with the data.
+
+Example: "Administrative boundaries CIV-ADM1: World Bank Group, OCHA Côte d'Ivoire, via geoBoundaries, CC BY 4.0, simplified."
 
 ## Thingi10K, per file
 
