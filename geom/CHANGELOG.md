@@ -14,6 +14,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `geom-linalg`: LU, QR, SVD and symmetric eigenvalue decompositions; determinant, inverse and least squares.
 - `geom-linalg`: `Quaternion` and `UnitQuaternion` rotations, with `slerp`.
 - `geom-linalg`: `Affine` and `Projective` transforms, and the `Transform` trait.
+- `geom-core`: shapes `Segment`, `Line`, `Ray`, `Aabb`, `Triangle`, `Rectangle`, `Circle`, `Ellipse` and `Arc`; OGC types `LineString`, `LinearRing`, `Polygon`, collections, and `enum Geometry`.
+- `geom-core`: traits `Area`, `SignedArea`, `Length`, `Perimeter`, `Centroid`, `BoundingBox`, `Contains` (exact for shapes defined by points) and `ClosestPoint`.
+- `geom-io`: WKT reader and writer in 2D, behind the `wkt` feature.
+- `geom`: `prelude` with the common types and traits.
+- Development crates: SVG export with examples (`geom-viz`), `proptest` generators of valid polygons (`geom-testkit`).
 - Layered workspace: `geom-num`, `geom-linalg`, `geom-core`, `geom-topo`, `geom-index`, `geom-algo`, `geom-curves`, `geom-geo`, `geom-io`, `geom` facade; development crates `geom-viz` and `geom-testkit`.
 - `no_std` in every kernel crate, with `std` (default) and `libm` features.
 - Shared lints, including a ban on `==` between floats (`clippy::float_cmp`).

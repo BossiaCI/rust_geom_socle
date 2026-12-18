@@ -13,6 +13,8 @@ categories.workspace = true
 default = ["std"]
 std = ["geom-core/std", "geom-topo/std", "geom-index/std", "geom-algo/std", "geom-curves/std", "geom-geo/std"]
 libm = ["geom-core/libm", "geom-topo/libm", "geom-index/libm", "geom-algo/libm", "geom-curves/libm", "geom-geo/libm"]
+# One feature per format.
+wkt = []
 
 [dependencies]
 geom-core = { workspace = true }

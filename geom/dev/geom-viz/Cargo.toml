@@ -9,5 +9,10 @@ publish = false
 [dependencies]
 geom-core = { workspace = true, features = ["std"] }
 
+[dev-dependencies]
+geom-io = { workspace = true, features = ["std", "wkt"] }
+geom-testkit = { path = "../geom-testkit" }
+proptest = { workspace = true }
+
 [lints]
 workspace = true

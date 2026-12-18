@@ -300,6 +300,7 @@ version = "0.0.1"
 dependencies = [
  "geom-core",
  "geom-io",
+ "proptest",
 ]
 
 [[package]]
@@ -314,6 +315,9 @@ name = "geom-viz"
 version = "0.0.1"
 dependencies = [
  "geom-core",
+ "geom-io",
+ "geom-testkit",
+ "proptest",
 ]
 
 [[package]]
