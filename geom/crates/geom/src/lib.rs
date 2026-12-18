@@ -29,8 +29,30 @@ pub use geom_topo as topo;
 /// ```
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Prelude: commonly used types and traits (filled in from milestone J3 on).
-pub mod prelude {}
+/// Commonly used types and traits.
+///
+/// ```
+/// use geom::prelude::*;
+///
+/// let circle = Circle::new(Point::new([0.0, 0.0]), 2.0)?;
+/// assert!(circle.contains(&Point::new([1.0, 1.0])));
+/// # Ok::<(), geom::shapes::Error>(())
+/// ```
+pub mod prelude {
+    pub use geom_core::{
+        Aabb, Arc, Area, BoundingBox, Centroid, Circle, ClosestPoint, Contains, Ellipse, Geometry,
+        GeometryCollection, Length, Line, LineString, LinearRing, Location, MultiLineString,
+        MultiPoint, MultiPolygon, Perimeter, Polygon, Ray, Rectangle, Segment, SignedArea,
+        Triangle,
+    };
+    pub use geom_linalg::{
+        Affine, Affine2, Affine3, Matrix, Matrix2, Matrix3, Matrix4, Point, Point2, Point3,
+        Transform, UnitQuaternion, UnitVector, Vector, Vector2, Vector3,
+    };
+    pub use geom_num::{
+        ExactPredicates, Float, GeomFloat, Orientation, Real, Scalar, Tolerance, approx_eq,
+    };
+}
 
 #[cfg(test)]
 mod tests {

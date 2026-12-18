@@ -101,6 +101,12 @@ jobs:
         run: cargo test --release -p geom-linalg --test properties
         env:
           GEOM_LINALG_CASES: 100000
+      - name: Examples
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          for example in dev/geom-viz/examples/*.rs; do
+            cargo run -p geom-viz --example "$(basename "$example" .rs)"
+          done
 
   no-std:
     name: no_std (thumbv7em) and Wasm
@@ -119,7 +125,7 @@ jobs:
       - name: no_std with libm
         run: cargo build --target thumbv7em-none-eabihf --no-default-features --features libm --workspace --exclude geom-viz --exclude geom-testkit
       - name: Wasm
-        run: cargo build --target wasm32-unknown-unknown --workspace
+        run: cargo build --target wasm32-unknown-unknown --workspace --exclude geom-testkit
 
   msrv:
     name: MSRV (1.96)

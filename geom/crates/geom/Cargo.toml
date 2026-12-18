@@ -13,6 +13,7 @@ categories.workspace = true
 default = ["std"]
 std = ["geom-num/std", "geom-linalg/std", "geom-core/std", "geom-topo/std", "geom-index/std", "geom-algo/std", "geom-curves/std", "geom-geo/std", "geom-io/std"]
 libm = ["geom-num/libm", "geom-linalg/libm", "geom-core/libm", "geom-topo/libm", "geom-index/libm", "geom-algo/libm", "geom-curves/libm", "geom-geo/libm", "geom-io/libm"]
+wkt = ["geom-io/wkt"]
 
 [dependencies]
 geom-num = { workspace = true }

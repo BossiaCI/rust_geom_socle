@@ -202,7 +202,7 @@ Base de calcul : 12,5 h par semaine. Total d'environ 76 semaines de travail, soi
 **Tâches**
 1. `Segment`, `Line`, `Ray`, `Aabb<T, N>`, `Triangle`, `Rectangle`, `Circle`, `Ellipse`, `Arc`, `Polyline`/`LineString`, `LinearRing`, `Polygon` (anneau extérieur + trous), `MultiPoint`, `MultiLineString`, `MultiPolygon`, `GeometryCollection`, `enum Geometry`.
 2. Invariants dans les constructeurs (I19) : `LinearRing::new` exige au moins 4 points et un anneau fermé, sinon il renvoie `Err`. `validate()` complet est prévu en J4.
-3. Traits : `Area` (avec un `Output` associé, I18), `SignedArea`, `Perimeter`, `Length`, `Centroid`, `BoundingBox`, `Contains<Point>` (nombre d'enroulement, prédicats exacts), `Distance<Point>`, `ClosestPoint`.
+3. Traits : `Area` (avec un `Output` associé, I18), `SignedArea`, `Perimeter`, `Length`, `Centroid`, `BoundingBox`, `Contains<Point>` (nombre d'enroulement, prédicats exacts ; `locate` distingue intérieur, frontière et extérieur), `ClosestPoint` (point le plus proche et distance).
 4. Orientation des anneaux : normalisation (anneau extérieur dans le sens antihoraire, trous dans le sens horaire, convention OGC).
 5. Lecteur et écrivain WKT 2D minimal dans `geom-io` (feature `wkt`). C'est d'abord un outil de test.
 6. `geom-viz` : export SVG (formes, étiquettes, couleurs) pour chaque exemple.
@@ -212,7 +212,7 @@ Base de calcul : 12,5 h par semaine. Total d'environ 76 semaines de travail, soi
 - Aire, périmètre, centroïde, boîte englobante, point dans polygone et distances point-forme testés, y compris les cas limites : point sur une arête, sur un sommet, polygone dégénéré.
 - Le point dans polygone est cohérent avec `orient2d` exact sur les points situés sur la frontière.
 - Aller-retour WKT → géométrie → WKT stable sur tout le corpus de test.
-- 5 exemples dans `examples/` qui produisent des SVG.
+- 5 exemples dans `geom/dev/geom-viz/examples/` qui produisent des SVG, exécutés par la CI.
 
 ---
 

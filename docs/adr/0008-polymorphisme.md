@@ -21,6 +21,7 @@ Option 3.
 
 - Types concrets : `Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon`, `Rect`, `Triangle`, etc.
 - `#[non_exhaustive] pub enum Geometry<T>`, avec une variante par type et `GeometryCollection`. Les traits de mesure (`Area`, `Length`, `BoundingBox`, `Centroid`) sont implémentés sur chaque type, puis sur l'enum par délégation (un `match`).
+  - Précision de J3 : l'enum a une variante par type du modèle OGC Simple Features (`Point`, `LineString`, `Polygon`, les trois `Multi…` et `GeometryCollection`). Les formes définies par quelques nombres (`Triangle`, `Rectangle`, `Aabb`, `Circle`, `Ellipse`, `Arc`, `Segment`) restent des types concrets ; les trois premières se convertissent en `Polygon`.
 - `#[non_exhaustive]` permet d'ajouter des variantes (courbes en J10, 3D en J8) sans version majeure.
 - `dyn Trait` n'apparaît qu'aux frontières : FFI, futurs plugins, et index spatial générique côté application si nécessaire.
 

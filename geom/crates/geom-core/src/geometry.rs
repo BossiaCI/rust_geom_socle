@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Lines, polygons and collections, after the OGC Simple Features model.
+
+use alloc::vec::Vec;
+
+use geom_linalg::{Point, Point2};
+use geom_num::{ExactPredicates, Orientation, Scalar, orient2d};
+
+use crate::{Aabb, Error, Rectangle, Segment, Triangle};
+
+/// Path through two points or more, or empty. May cross itself.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct LineString<T, const N: usize = 2> {
+    points: Vec<Point<T, N>>,
+}
+
+/// Other usual name of [`LineString`].
+pub type Polyline<T, const N: usize = 2> = LineString<T, N>;
+
+impl<T, const N: usize> LineString<T, N> {
+    /// Path through these points.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::TooFewPoints`] for a single point.
+    pub fn new(points: Vec<Point<T, N>>) -> Result<Self, Error> {
+        if points.len() == 1 {
+            return Err(Error::TooFewPoints {
+                required: 2,
+                actual: 1,
+            });
+        }
+        Ok(Self { points })
+    }
+
+    /// The points.
+    #[must_use]
+    pub fn points(&self) -> &[Point<T, N>] {
+        &self.points
+    }
+
+    /// The points.
+    #[must_use]
+    pub fn into_points(self) -> Vec<Point<T, N>> {
+        self.points
+    }
+}
+
+impl<T: Scalar, const N: usize> LineString<T, N> {
+    /// Whether the last point equals the first one. False if empty.
+    #[must_use]
+    pub fn is_closed(&self) -> bool {
+        self.points
+            .first()
+            .is_some_and(|p| self.points.last() == Some(p))
+    }
+
+    /// Segments between successive points.
+    pub fn segments(&self) -> impl Iterator<Item = Segment<T, N>> + '_ {
+        segments(&self.points)
+    }
+}
+
+pub(crate) fn segments<T: Scalar, const N: usize>(
+    points: &[Point<T, N>],
+) -> impl Iterator<Item = Segment<T, N>> + '_ {
+    points
+        .iter()
+        .zip(points.iter().skip(1))
+        .map(|(a, b)| Segment::new(*a, *b))
+}
+
+/// Closed path that bounds a surface: at least 4 points, the last equal to the first.
+///
+/// Nothing else is checked: a ring may cross itself or have no area.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct LinearRing<T, const N: usize = 2> {
+    points: Vec<Point<T, N>>,
+}
+
+impl<T: Scalar, const N: usize> LinearRing<T, N> {
+    /// Ring through these points, the first one repeated at the end.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::TooFewPoints`] below 4 points, [`Error::RingNotClosed`] if the last point
+    /// is not equal to the first one.
+    pub fn new(points: Vec<Point<T, N>>) -> Result<Self, Error> {
+        let actual = points.len();
+        if actual < 4 {
+            return Err(Error::TooFewPoints {
+                required: 4,
+                actual,
+            });
+        }
+        if points.first() != points.last() {
+            return Err(Error::RingNotClosed);
+        }
+        Ok(Self { points })
+    }
+
+    /// Ring through these points, the first one not repeated.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::TooFewPoints`] below 3 points, [`Error::RingNotClosed`] if the first point
+    /// is NaN.
+    pub fn from_open(mut points: Vec<Point<T, N>>) -> Result<Self, Error> {
+        let actual = points.len();
+        if actual < 3 {
+            return Err(Error::TooFewPoints {
+                required: 3,
+                actual,
+            });
+        }
+        points.extend(points.first().copied());
+        Self::new(points)
+    }
+
+    /// The points, the first one repeated at the end.
+    #[must_use]
+    pub fn points(&self) -> &[Point<T, N>] {
+        &self.points
+    }
+
+    /// Segments between successive points.
+    pub fn segments(&self) -> impl Iterator<Item = Segment<T, N>> + '_ {
+        segments(&self.points)
+    }
+
+    /// Same ring, traversed the other way.
+    #[must_use]
+    pub fn reversed(mut self) -> Self {
+        self.points.reverse();
+        self
+    }
+}
+
+impl<T: ExactPredicates> LinearRing<T, 2> {
+    /// Direction of the ring, exact if it does not cross itself.
+    ///
+    /// [`Orientation::Collinear`] if the ring is flat where it reaches its leftmost point.
+    /// `None` if a coordinate is outside the domain of [`orient2d`].
+    #[must_use]
+    pub fn orientation(&self) -> Option<Orientation> {
+        // At the leftmost point (the lowest of them), the ring turns in its own direction.
+        let open = self.points.get(1..)?;
+        let mut corner = 0;
+        for (i, p) in open.iter().enumerate() {
+            // Also refuses NaN anywhere in the ring.
+            orient2d(p.to_array(), p.to_array(), p.to_array())?;
+            if p.as_array() < open[corner].as_array() {
+                corner = i;
+            }
+        }
+        let p = open[corner];
+        let (before, after) = open.split_at(corner);
+        let mut next = after.iter().chain(before).filter(|q| **q != p);
+        let mut previous = before
+            .iter()
+            .rev()
+            .chain(after.iter().rev())
+            .filter(|q| **q != p);
+        let (Some(previous), Some(next)) = (previous.next(), next.next()) else {
+            return Some(Orientation::Collinear); // All points are equal.
+        };
+        orient2d(previous.to_array(), p.to_array(), next.to_array())
+    }
+}
+
+/// Surface bounded by an outer ring, with holes; or empty.
+///
+/// Constructors do not check that rings do not cross and that holes are inside.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Polygon<T, const N: usize = 2> {
+    /// The outer ring, then the holes.
+    rings: Vec<LinearRing<T, N>>,
+}
+
+impl<T, const N: usize> Polygon<T, N> {
+    /// Polygon with this outer ring and these holes.
+    #[must_use]
+    pub fn new(exterior: LinearRing<T, N>, holes: Vec<LinearRing<T, N>>) -> Self {
+        let mut rings = holes;
+        rings.insert(0, exterior);
+        Self { rings }
+    }
+
+    /// Polygon without any point.
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self { rings: Vec::new() }
+    }
+
+    /// Outer ring, or `None` if the polygon is empty.
+    #[must_use]
+    pub fn exterior(&self) -> Option<&LinearRing<T, N>> {
+        self.rings.first()
+    }
+
+    /// Holes.
+    #[must_use]
+    pub fn holes(&self) -> &[LinearRing<T, N>] {
+        self.rings.get(1..).unwrap_or_default()
+    }
+
+    /// The outer ring, then the holes.
+    #[must_use]
+    pub fn rings(&self) -> &[LinearRing<T, N>] {
+        &self.rings
+    }
+}
+
+impl<T: ExactPredicates> Polygon<T, 2> {
+    /// Same polygon with the OGC orientation: outer ring counterclockwise, holes clockwise.
+    ///
+    /// Rings whose [orientation](LinearRing::orientation) is not defined do not change.
+    #[must_use]
+    pub fn oriented(self) -> Self {
+        let mut wrong = Orientation::Clockwise;
+        let mut rings = self.rings;
+        for ring in &mut rings {
+            if ring.orientation() == Some(wrong) {
+                ring.points.reverse();
+            }
+            wrong = Orientation::CounterClockwise;
+        }
+        Self { rings }
+    }
+}
+
+/// Polygon without holes. The points are known to be enough, and finite or not NaN.
+fn polygon_from_corners<T: Scalar, const K: usize>(corners: [Point2<T>; K]) -> Polygon<T> {
+    const { assert!(K >= 3) };
+    let mut points = corners.to_vec();
+    points.push(corners[0]);
+    Polygon {
+        rings: alloc::vec![LinearRing { points }],
+    }
+}
+
+impl<T: Scalar> From<Triangle<T, 2>> for Polygon<T> {
+    fn from(t: Triangle<T, 2>) -> Self {
+        polygon_from_corners(t.points)
+    }
+}
+
+impl<T: Scalar> From<Aabb<T, 2>> for Polygon<T> {
+    fn from(b: Aabb<T, 2>) -> Self {
+        polygon_from_corners(b.corners())
+    }
+}
+
+impl<T: geom_num::Real> From<Rectangle<T>> for Polygon<T> {
+    fn from(r: Rectangle<T>) -> Self {
+        polygon_from_corners(r.corners())
+    }
+}
+
+/// Set of points.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct MultiPoint<T, const N: usize = 2>(pub Vec<Point<T, N>>);
+
+/// Set of paths.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct MultiLineString<T, const N: usize = 2>(pub Vec<LineString<T, N>>);
+
+/// Set of polygons. In a valid one, they touch at isolated points at most.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct MultiPolygon<T, const N: usize = 2>(pub Vec<Polygon<T, N>>);
+
+/// Set of geometries of any types.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct GeometryCollection<T>(pub Vec<Geometry<T>>);
+
+/// Any 2D geometry of the OGC Simple Features model (ADR-008).
+///
+/// `==` compares coordinates one by one: two rings with the same shape but another first
+/// point are different.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+#[allow(missing_docs)] // One variant per type.
+pub enum Geometry<T> {
+    Point(Point2<T>),
+    LineString(LineString<T>),
+    Polygon(Polygon<T>),
+    MultiPoint(MultiPoint<T>),
+    MultiLineString(MultiLineString<T>),
+    MultiPolygon(MultiPolygon<T>),
+    GeometryCollection(GeometryCollection<T>),
+}
+
+impl<T> From<Point2<T>> for Geometry<T> {
+    fn from(p: Point2<T>) -> Self {
+        Self::Point(p)
+    }
+}
+
+macro_rules! impl_from {
+    ($($type:ident)*) => {$(
+        impl<T> From<$type<T>> for Geometry<T> {
+            fn from(g: $type<T>) -> Self {
+                Self::$type(g)
+            }
+        }
+    )*};
+}
+impl_from!(LineString Polygon MultiPoint MultiLineString MultiPolygon GeometryCollection);
