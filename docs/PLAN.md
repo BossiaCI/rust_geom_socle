@@ -223,14 +223,16 @@ Base de calcul : 12,5 h par semaine. Total d'environ 76 semaines de travail, soi
 2. Enveloppe convexe : chaîne monotone d'Andrew, gestion des points colinéaires (option pour les inclure ou non).
 3. Simplification : Douglas-Peucker et Visvalingam-Whyatt (tas). Variante qui préserve la topologie, prévue en J6.
 4. Triangulation par oreilles (avec trous, par pontage) qui produit un `IndexedMesh`.
-5. Validation OGC (`validate()`) : auto-intersections (balayage naïf O(n²) d'abord), orientation, trous à l'intérieur de l'anneau extérieur, anneaux qui se touchent. Rapport `ValidationError { kind, location }`.
+5. Validation OGC (`validate()`) : auto-intersections (paires de segments triées par x, O(n²) au pire), trous à l'intérieur de l'anneau extérieur, anneaux qui se touchent. Rapport : liste de `ValidationError { kind, location }`. Le sens des anneaux n'est pas une erreur, comme dans GEOS ; `Polygon::oriented` le corrige.
 6. Mesures : distances de Hausdorff (discrète) et de Fréchet (discrète).
-7. Découpage par rectangle : `clip_by_rect` (Liang-Barsky pour les lignes, Sutherland-Hodgman pour les polygones, puis nettoyage des arêtes dégénérées). Le générateur de tuiles de l'application de cartes en dépend (voir PLAN-GLOBAL.md).
+7. Découpage par rectangle : `clip_by_rect` (Liang-Barsky pour les lignes ; Sutherland-Hodgman pour les polygones, mais en reliant les points d'entrée et de sortie dans l'ordre le long de chaque côté : un polygone coupé en plusieurs parties donne un `MultiPolygon` valide, sans arêtes dégénérées à nettoyer). Le générateur de tuiles de l'application de cartes en dépend (voir PLAN-GLOBAL.md).
 
 **Critères de sortie**
 - Enveloppe : propriété « tous les points sont à l'intérieur ou sur la frontière, et l'enveloppe est convexe » vérifiée sur 10⁵ nuages, y compris des nuages colinéaires et en double.
 - Triangulation par oreilles : somme des aires des triangles égale à l'aire du polygone (tolérance), sur 10⁴ polygones générés avec trous.
 - `validate()` concorde avec `IsValid` de GEOS sur le corpus de validité JTS. Taux cible ≥ 95 %, écarts documentés.
+
+**Résultat** : 916 cas sur 916 concordent (785 valides, 131 invalides). Un 917ᵉ cas, `POINT EMPTY`, n'est pas représentable par `Point`.
 
 ---
 

@@ -103,3 +103,18 @@ fn rounds_to_single_precision() {
     let expected = Geometry::from(Point::new([0.1_f32, 16_777_216.0]));
     assert_eq!(wkt::read::<f32>("POINT (0.1 16777217)"), Ok(expected));
 }
+
+#[test]
+fn empty_rings_are_skipped() {
+    let canonical = |text| wkt::read::<f64>(text).map(|g| wkt::write(&g));
+    let triangle = "POLYGON ((0 0, 1 0, 1 1, 0 0))";
+    assert_eq!(
+        canonical("POLYGON ((0 0, 1 0, 1 1, 0 0), EMPTY)"),
+        Ok(triangle.into())
+    );
+    assert_eq!(
+        canonical("POLYGON (EMPTY, EMPTY)"),
+        Ok("POLYGON EMPTY".into())
+    );
+    assert!(canonical("POLYGON (EMPTY, (0 0, 1 0, 1 1, 0 0))").is_err());
+}

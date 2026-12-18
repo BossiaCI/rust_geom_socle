@@ -20,6 +20,11 @@ pub enum Error {
     InvalidLength,
     /// An angle is infinite, NaN, or beyond a full turn.
     InvalidAngle,
+    /// A triangle refers to a vertex that does not exist.
+    InvalidIndex {
+        /// Position of the vertex.
+        index: u32,
+    },
 }
 
 impl fmt::Display for Error {
@@ -31,6 +36,7 @@ impl fmt::Display for Error {
             Self::RingNotClosed => f.write_str("the last point of a ring must equal the first one"),
             Self::InvalidLength => f.write_str("a length must be finite and not negative"),
             Self::InvalidAngle => f.write_str("an angle must be finite and at most a full turn"),
+            Self::InvalidIndex { index } => write!(f, "vertex {index} does not exist"),
         }
     }
 }

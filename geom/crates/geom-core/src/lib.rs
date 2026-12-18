@@ -10,6 +10,7 @@
 //!   [`Circle`], [`Ellipse`], [`Arc`].
 //! - The OGC Simple Features model: [`LineString`], [`LinearRing`], [`Polygon`],
 //!   collections, and [`Geometry`] for any of them (ADR-008).
+//! - [`IndexedMesh`]: triangles that share their vertices.
 //! - Measures: [`Area`], [`SignedArea`], [`Length`], [`Perimeter`], [`Centroid`],
 //!   [`BoundingBox`].
 //! - Points relative to shapes: [`Contains`], exact, and [`ClosestPoint`].
@@ -48,6 +49,7 @@ mod geometry;
 mod linear;
 mod location;
 mod measure;
+mod mesh;
 mod shapes;
 
 pub use aabb::Aabb;
@@ -60,4 +62,5 @@ pub use geometry::{
 pub use linear::{Line, Ray, Segment};
 pub use location::{Contains, Location};
 pub use measure::{Area, AreaCoord, BoundingBox, Centroid, Length, Perimeter, SignedArea};
+pub use mesh::IndexedMesh;
 pub use shapes::{Arc, Circle, Ellipse, Rectangle, Triangle};

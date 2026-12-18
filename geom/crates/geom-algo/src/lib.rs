@@ -3,6 +3,14 @@
 //!
 //! Layer: **Algorithms**. Milestone(s): J4, J6, J8. See `docs/PLAN.md`.
 //!
+//! - [`segment_intersection`]: exact kind of intersection of two segments.
+//! - [`convex_hull`], [`triangulate`].
+//! - [`Simplify`]: fewer points. [`ClipByRect`]: the part inside a box.
+//! - [`Validate`]: OGC validity, with the kind and place of each problem.
+//! - [`hausdorff_distance`], [`frechet_distance`].
+//!
+//! Decisions use exact predicates: rounding only affects the coordinates of new points.
+//!
 //! This crate is `no_std`; the `std` feature (default) enables the standard library,
 //! the `libm` feature provides math functions without `std` (ADR-004).
 #![no_std]
@@ -11,3 +19,22 @@
 extern crate std;
 
 extern crate alloc;
+
+mod clip;
+mod distance;
+mod error;
+mod exact;
+mod hull;
+mod intersection;
+mod simplify;
+mod triangulate;
+mod validate;
+
+pub use clip::ClipByRect;
+pub use distance::{frechet_distance, hausdorff_distance};
+pub use error::Error;
+pub use hull::{SidePoints, convex_hull};
+pub use intersection::{SegmentIntersection, segment_intersection};
+pub use simplify::Simplify;
+pub use triangulate::triangulate;
+pub use validate::{Validate, ValidationError, ValidationErrorKind};

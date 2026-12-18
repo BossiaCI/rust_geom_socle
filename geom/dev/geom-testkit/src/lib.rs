@@ -7,6 +7,8 @@
 //! inside.
 #![allow(clippy::expect_used, clippy::missing_panics_doc)] // Test code.
 
+pub mod jts;
+
 use core::f64::consts::TAU;
 
 use geom_core::{
@@ -51,6 +53,22 @@ pub fn star_with_hole() -> impl Strategy<Value = Polygon<f64>> {
     })
 }
 
+/// Polygon with up to 9 separate holes, star-shaped.
+pub fn many_holes() -> impl Strategy<Value = Polygon<f64>> {
+    let exterior = vec((8.0..10.0, 0.0..1.0), 12..=40);
+    let hole = (any::<bool>(), vec((0.1..1.4, 0.0..1.0), 4..=10));
+    (point(100.0), exterior, vec(hole, 9)).prop_map(|(center, exterior, holes)| {
+        // One hole at most per cell of a 3 × 3 grid, which is inside the outer ring.
+        let cells = (0..3).flat_map(|x| {
+            (0..3).map(move |y| [3.0 * f64::from(x) - 3.0, 3.0 * f64::from(y) - 3.0])
+        });
+        let holes = cells.zip(&holes).filter(|(_, (exists, _))| *exists);
+        let holes =
+            holes.map(|(cell, (_, hole))| ring(center + Vector::new(cell), 1.0, hole).reversed());
+        Polygon::new(ring(center, 1.0, &exterior), holes.collect())
+    })
+}
+
 /// Nearly regular polygon: convex, up to slight dents.
 pub fn nearly_convex() -> impl Strategy<Value = Polygon<f64>> {
     (point(100.0), vec((9.99..10.0, 0.0..0.1), 4..=40))
@@ -62,6 +80,7 @@ pub fn polygon() -> impl Strategy<Value = Polygon<f64>> {
     prop_oneof![
         star().prop_map(|(_, p)| p),
         star_with_hole(),
+        many_holes(),
         nearly_convex()
     ]
 }

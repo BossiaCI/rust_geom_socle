@@ -3,7 +3,7 @@
 name = "jts"
 title = "JTS 1.20.0 XML test suite (overlay, relate, validity, robustness)"
 group = "reference"
-description = "Reference cases for geom-algo (milestones J5 and J6), run by geom-testkit. Never copied into the repository (ADR-0010)."
+description = "Reference cases for geom-algo (milestones J4 and J6), run by geom-testkit. Never copied into the repository (ADR-0010)."
 source = "https://github.com/locationtech/jts/tree/1.20.0/modules/tests/src/test/resources/testxml"
 license = "EPL-2.0 OR BSD-3-Clause (EDL 1.0)"
 attribution = "JTS Topology Suite, Eclipse Foundation LocationTech"
