@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Read by scripts/fetch-data. The license below is that of the data, not of this file.
+name = "geodesy"
+title = "GeographicLib geodesics and transverse Mercator, full versions"
+group = "reference"
+description = "Reference for the Karney geodesics (15 nm criterion, milestone J7) and the UTM projection. Nightly runs."
+source = "https://doi.org/10.5281/zenodo.32156 and https://doi.org/10.5281/zenodo.32470"
+license = "CC0-1.0"
+attribution = "Charles Karney (courtesy, not required)"
+
+[[file]]
+path = "GeodTest.dat"
+url = "https://zenodo.org/records/32156/files/GeodTest.dat"
+size = 86558916
+sha256 = "c1cabdddbcd7d5cfc6e6111db4608fa55be292b15ba2c5bcd6372a178848c692"
+
+[[file]]
+path = "TMcoords.dat"
+url = "https://zenodo.org/records/32470/files/TMcoords.dat"
+size = 34422206
+sha256 = "84704900d429030ebbe4c672bd059d1042a25b8e537583341b7dce2361466664"

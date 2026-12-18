@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Read by scripts/fetch-data. The license below is that of the data, not of this file.
+name = "copernicus-dem"
+title = "Copernicus DEM GLO-30: Dakar, Abidjan and Mount Kenya tiles"
+group = "geodata"
+description = "Terrain at 30 m: coast and sea level (Dakar), lagoons and flat land (Abidjan), strong relief (Mount Kenya)."
+source = "https://registry.opendata.aws/copernicus-dem/"
+license = "Copernicus DEM GLO-30 license (free, attribution required)"
+attribution = "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"
+
+[[file]]
+path = "Copernicus_DSM_COG_10_N14_00_W018_00_DEM.tif"
+url = "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N14_00_W018_00_DEM/Copernicus_DSM_COG_10_N14_00_W018_00_DEM.tif"
+size = 6090218
+sha256 = "f9527c7cd2008e7a5fb2db0078086d78b92ea32927e74bef4e729dbb10b26851"
+
+[[file]]
+path = "Copernicus_DSM_COG_10_N05_00_W005_00_DEM.tif"
+url = "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N05_00_W005_00_DEM/Copernicus_DSM_COG_10_N05_00_W005_00_DEM.tif"
+size = 40164044
+sha256 = "3063f5c23673719b272bda462fb7283f38795ac9938bb12a3ccffb5ccc206015"
+
+[[file]]
+path = "Copernicus_DSM_COG_10_S01_00_E037_00_DEM.tif"
+url = "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S01_00_E037_00_DEM/Copernicus_DSM_COG_10_S01_00_E037_00_DEM.tif"
+size = 40188741
+sha256 = "fd1a13c4ccab36f4a7d80466c5ea3348a007b6a18d95842db11303d28dd30146"

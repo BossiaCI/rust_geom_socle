@@ -12,6 +12,7 @@ Un noyau géométrique écrit en Rust (`geom`), et les applications construites 
 |---|---|---|
 | `geom/` | Workspace 1 : noyau `geom`, `no_std`, destiné à crates.io | MIT OR Apache-2.0 |
 | `apps/` | Workspace 2 : plateforme commune (`plat-*`), outils de données, applications | AGPL-3.0-only (licence commerciale disponible) |
+| `data/` | Manifestes et [licences](data/manifests/LICENSES.md) des données de test (les données ne sont pas dans git) | selon le jeu |
 | `docs/` | Feuille de route, plans, décisions d'architecture (`adr/`), glossaire | — |
 | `scripts/` | Outils du dépôt (vérification des couches, téléchargement des données…) | — |
 
@@ -33,6 +34,10 @@ python3 ../scripts/check-layers.py Cargo.toml
 cd apps
 cargo clippy --workspace --all-targets -- -D warnings
 cargo nextest run --workspace
+
+# Données de test (depuis la racine) : liste, puis téléchargement des jeux de référence (141 Mo)
+scripts/fetch-data
+scripts/fetch-data --group reference
 ```
 
 La toolchain est épinglée dans `rust-toolchain.toml`, et rustup l'installe automatiquement. Les outils de la CI s'installent avec `cargo install --locked cargo-nextest cargo-deny cargo-llvm-cov`.

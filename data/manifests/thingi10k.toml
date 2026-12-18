@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Read by scripts/fetch-data. The license below is that of the data, not of this file.
+name = "thingi10k"
+title = "Thingi10K: 8 public domain meshes, clean and defective"
+group = "reference"
+description = "Mesh validity and topology tests (milestones J8 and J9). The expected properties of each mesh are in LICENSES.md."
+source = "https://huggingface.co/datasets/Thingi10K/Thingi10K"
+license = "Public domain or CC0-1.0, per file"
+attribution = "Thingi10K (Zhou and Jacobson 2016) and the authors listed in LICENSES.md (courtesy)"
+
+[[file]]
+path = "41458.stl"
+url = "https://huggingface.co/datasets/Thingi10K/Thingi10K/resolve/2d5d3b2f3cd3711028ad75b12788c13b25559ec6/raw_meshes/41458.stl"
+size = 102895
+sha256 = "330929bf3eaa1db1480572bd92ffe026bb96220d92200e38138bfce712103b90"
+
+[[file]]
+path = "48270.stl"
+url = "https://huggingface.co/datasets/Thingi10K/Thingi10K/resolve/2d5d3b2f3cd3711028ad75b12788c13b25559ec6/raw_meshes/48270.stl"
+size = 1429684
+sha256 = "5648bd1d13216ad51425b523143374954b478618a2e6c23bf848012e461b08a3"
+
+[[file]]
+path = "63769.stl"
+url = "https://huggingface.co/datasets/Thingi10K/Thingi10K/resolve/2d5d3b2f3cd3711028ad75b12788c13b25559ec6/raw_meshes/63769.stl"
+size = 57257
+sha256 = "36aad64d723bdaa28f94f31e2e47ea3a66ad902531481355bdffbccea5cebf79"
+
+[[file]]
+path = "1621241.stl"
+url = "https://huggingface.co/datasets/Thingi10K/Thingi10K/resolve/2d5d3b2f3cd3711028ad75b12788c13b25559ec6/raw_meshes/1621241.stl"
+size = 224489
+sha256 = "a8edf8157aeb5396539e7aadd6b6cea5ec76f1bb7c339c6c6239316a09bf38d5"
+
+[[file]]
+path = "97162.stl"
+url = "https://huggingface.co/datasets/Thingi10K/Thingi10K/resolve/2d5d3b2f3cd3711028ad75b12788c13b25559ec6/raw_meshes/97162.stl"
+size = 27584
+sha256 = "055aca9a8f914237c63bc96ff2fbe8cfc335c69b7b7a283f1df0e17a9dc4574c"
+
+[[file]]
+path = "46541.stl"
+url = "https://huggingface.co/datasets/Thingi10K/Thingi10K/resolve/2d5d3b2f3cd3711028ad75b12788c13b25559ec6/raw_meshes/46541.stl"
+size = 158414
+sha256 = "c84590683ece5e7d945d33f62daa5c3bd6e3234aa2217f99bfa52ff0d7f00d3c"
+
+[[file]]
+path = "225354.stl"
+url = "https://huggingface.co/datasets/Thingi10K/Thingi10K/resolve/2d5d3b2f3cd3711028ad75b12788c13b25559ec6/raw_meshes/225354.stl"
+size = 310238
+sha256 = "6585cfde2265baac57b8db79090e8c43bf18031245039c583fbb8b1df2276d6b"
+
+[[file]]
+path = "80105.stl"
+url = "https://huggingface.co/datasets/Thingi10K/Thingi10K/resolve/2d5d3b2f3cd3711028ad75b12788c13b25559ec6/raw_meshes/80105.stl"
+size = 810034
+sha256 = "3c8ac9a0057e1647efb44eb4da8ffb77991294a7cb2780bccdef13ebe3aa4c44"

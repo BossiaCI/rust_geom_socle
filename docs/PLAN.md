@@ -329,7 +329,7 @@ Reporté hors du périmètre garanti : squelette droit, Delaunay par division r�
 5. CSG sur maillages, en version de démonstration seulement (non robuste, documentée comme telle). La CSG robuste est reportée (§5).
 
 **Critères de sortie**
-- Un maillage OBJ valide reste valide (variété, orientation, Euler cohérent) après chaque opération, sur un corpus de 20 modèles (Stanford, Thingi10k).
+- Un maillage OBJ valide reste valide (variété, orientation, Euler cohérent) après chaque opération, sur un corpus de 20 modèles (Thingi10K, domaine public ou CC0 ; 8 sont déjà dans `data/manifests/thingi10k.toml`).
 - Décimation : erreur de Hausdorff mesurée et rapportée ; pas de face retournée.
 
 ---

@@ -11,6 +11,8 @@ on:
       - "rustfmt.toml"
       - "deny.toml"
       - "scripts/check-layers.py"
+      - "scripts/*fetch*data*"
+      - "data/manifests/**"
       - ".github/workflows/geom-ci.yml"
   # Every PR runs the full CI, so required status checks always report.
   pull_request:
@@ -178,3 +180,8 @@ jobs:
         run: cargo deny --config ../deny.toml check
       - name: Layer graph (rule R1)
         run: python3 ../scripts/check-layers.py Cargo.toml
+      # No download here: the manifests and the script are tested offline.
+      - name: Data manifests
+        run: |
+          python3 ../scripts/fetch-data --validate
+          python3 ../scripts/test_fetch_data.py

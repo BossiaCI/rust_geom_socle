@@ -1,0 +1,771 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Read by scripts/fetch-data. The license below is that of the data, not of this file.
+name = "jts"
+title = "JTS 1.20.0 XML test suite (overlay, relate, validity, robustness)"
+group = "reference"
+description = "Reference cases for geom-algo (milestones J5 and J6), run by geom-testkit. Never copied into the repository (ADR-0010)."
+source = "https://github.com/locationtech/jts/tree/1.20.0/modules/tests/src/test/resources/testxml"
+license = "EPL-2.0 OR BSD-3-Clause (EDL 1.0)"
+attribution = "JTS Topology Suite, Eclipse Foundation LocationTech"
+
+[[file]]
+path = "failure/TestBigNastyBuffer.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/failure/TestBigNastyBuffer.xml"
+size = 154072
+sha256 = "903df368d60ff5f3fd1f2c56835f3e5e5c8868ef169d395b5220b0ca6b0a2562"
+
+[[file]]
+path = "failure/TestBufferFailure.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/failure/TestBufferFailure.xml"
+size = 10969
+sha256 = "f327733544ba7b398029de1fe91402371219e026d3372b4f6d045ccb11388014"
+
+[[file]]
+path = "failure/TestBufferInsideNonEmpty.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/failure/TestBufferInsideNonEmpty.xml"
+size = 503
+sha256 = "760fe40804d356d506b54388844cc3aa79c9e5f38ff608e51b9e2eaa7fa8f1cf"
+
+[[file]]
+path = "failure/TestReducePrecisionFailure.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/failure/TestReducePrecisionFailure.xml"
+size = 718670
+sha256 = "a1e8ced18f2224e0e5569bfedaa58d32281bf94f65fc59152467d02735c6e90f"
+
+[[file]]
+path = "general/TestBoundary.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestBoundary.xml"
+size = 2877
+sha256 = "675999dccd65aae3ef2b17ce753af116df175e252b636b645a6415ff5d56c5a6"
+
+[[file]]
+path = "general/TestBuffer.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestBuffer.xml"
+size = 24296
+sha256 = "78feaac56f1dba6d8f8117350a34969bc82d290c4b26cd8b57f172ccdf9705f6"
+
+[[file]]
+path = "general/TestBufferMitredJoin.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestBufferMitredJoin.xml"
+size = 3638
+sha256 = "687e144a285dfed1796c16410dd9813294b5396778801b9b0eae99ffdb246045"
+
+[[file]]
+path = "general/TestCentroid.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestCentroid.xml"
+size = 9440
+sha256 = "53caef85a3238de66f66c056dc5c0ff1bbdd13a928ad84ff1b13b8c8c8a10652"
+
+[[file]]
+path = "general/TestConvexHull-big.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestConvexHull-big.xml"
+size = 669
+sha256 = "e2351b86a9d5414ee40176db321016047be99e95e588ac793d103cb83dd40bb4"
+
+[[file]]
+path = "general/TestConvexHull.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestConvexHull.xml"
+size = 4634
+sha256 = "f53a96f2c3828d90a65a998384265ff96c1b3a70fa1daa5df90474d4ec3bd6c6"
+
+[[file]]
+path = "general/TestDensify.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestDensify.xml"
+size = 4035
+sha256 = "1fcd560722d89f30f30f81cdec4e31c93f43e5222f713799a531032fdf1f9723"
+
+[[file]]
+path = "general/TestDistance.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestDistance.xml"
+size = 4881
+sha256 = "020ed12e1bd23c35d73544d909e141b543a1072388cf878493bdd735a0fe6736"
+
+[[file]]
+path = "general/TestEqualsExact.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestEqualsExact.xml"
+size = 4847
+sha256 = "643993e313580532fbe0144ac3427125236df76a2a9f5e3a9bfdf99624690043"
+
+[[file]]
+path = "general/TestInteriorPoint.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestInteriorPoint.xml"
+size = 5430
+sha256 = "109e5eb79e3a8d94465732f959cc7803060e21d59e6da429520b08026905dfa2"
+
+[[file]]
+path = "general/TestMinimumClearance.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestMinimumClearance.xml"
+size = 3132
+sha256 = "2fb32bd08fef305f1bf2d2b89a21f14773d82935a18dbb999621ad514f37e21d"
+
+[[file]]
+path = "general/TestNGOverlayA.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestNGOverlayA.xml"
+size = 19079
+sha256 = "55c0db7aaf8491b2a49d8a63eaa7246fc9bdf565e33fcc5e84e69704ea31bc2d"
+
+[[file]]
+path = "general/TestNGOverlayAPrec.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestNGOverlayAPrec.xml"
+size = 11358
+sha256 = "e8669a4c7af532570aee494d6d5f6d16ec9ea3a86a94f6e7e20cb76a6e86fbae"
+
+[[file]]
+path = "general/TestNGOverlayEmpty.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestNGOverlayEmpty.xml"
+size = 9359
+sha256 = "cb61876bd6e0c6d20bffe19ec51b6d3fa6ba7765fcb00365febb5f3f395dc822"
+
+[[file]]
+path = "general/TestNGOverlayGC.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestNGOverlayGC.xml"
+size = 3233
+sha256 = "a94a34e5dfdba37ca7d36df9209604f77d28c69f76873d66bf431e5151d538cc"
+
+[[file]]
+path = "general/TestNGOverlayL.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestNGOverlayL.xml"
+size = 9564
+sha256 = "6aa969ac27e0779a098bb8885a85150049026fa0f1f3093777ce3436cb3d47a3"
+
+[[file]]
+path = "general/TestNGOverlayLPrec.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestNGOverlayLPrec.xml"
+size = 3699
+sha256 = "3c3f8d97ff4d59850218aac13197e996f699627befc9137be6d47e3ed4bdda0b"
+
+[[file]]
+path = "general/TestNGOverlayP.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestNGOverlayP.xml"
+size = 7593
+sha256 = "113f7c9ecfaf7cf9309f0e0fd51b3a1b9d9742a34ebe4986946a18135b93f748"
+
+[[file]]
+path = "general/TestNGOverlayPPrec.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestNGOverlayPPrec.xml"
+size = 2705
+sha256 = "5829009ee4271e8fa5d08356c0309492501e417df3139b9000ce3acf0693c83d"
+
+[[file]]
+path = "general/TestOverlayAA.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestOverlayAA.xml"
+size = 15886
+sha256 = "25bbd4b4ae5d31bee0d058afb1a91f0ad1063d8fdae311a4dc4c2c71ee96c8d3"
+
+[[file]]
+path = "general/TestOverlayAAPrec.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestOverlayAAPrec.xml"
+size = 17892
+sha256 = "0a13e4672216c9ea34574386ed18e17832af3b89a54584293d68631afa20e062"
+
+[[file]]
+path = "general/TestOverlayEmpty.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestOverlayEmpty.xml"
+size = 37941
+sha256 = "2abe2afd586788dabd898ae8d180cae5f525b1c8a9f31b753235cef15bc9087c"
+
+[[file]]
+path = "general/TestOverlayLA.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestOverlayLA.xml"
+size = 10391
+sha256 = "8f57ac76af6866eb760bf44be2f7e8a79f21a162bc50479e5d02f937f8722821"
+
+[[file]]
+path = "general/TestOverlayLAPrec.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestOverlayLAPrec.xml"
+size = 4440
+sha256 = "8770a5006b11bd13b9aa164c948a19e0372b8419c5800495d5185c9d16ce3325"
+
+[[file]]
+path = "general/TestOverlayLL.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestOverlayLL.xml"
+size = 4629
+sha256 = "e35c50e503f172c53005da831d8fcc1ae15aaa70eefc6cae96d8a0882dc94c94"
+
+[[file]]
+path = "general/TestOverlayLLPrec.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestOverlayLLPrec.xml"
+size = 2527
+sha256 = "20de78c5fa99561381f61a39d46cf29c04e9fd1093da0c4ae96f77688a21a363"
+
+[[file]]
+path = "general/TestOverlayPA.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestOverlayPA.xml"
+size = 3202
+sha256 = "4dafc4968792780e6d0f4790d1ddc65ab0b64790b3bcd32087dc86f8e850811a"
+
+[[file]]
+path = "general/TestOverlayPL.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestOverlayPL.xml"
+size = 6608
+sha256 = "2560a1fa0d8055e6faf96cbd6eb7ea74bad26e5e235b85e80995989d532fd344"
+
+[[file]]
+path = "general/TestOverlayPLPrec.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestOverlayPLPrec.xml"
+size = 344
+sha256 = "222fe4dcda3e970dab23b5a04e9e93fa0a464c2192bae28782ec032bfcc98d0c"
+
+[[file]]
+path = "general/TestOverlayPP.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestOverlayPP.xml"
+size = 3856
+sha256 = "f9cca91a36c895d25a09b41bb0590f63ff50cc83172bbf784828ca17adb7dca5"
+
+[[file]]
+path = "general/TestPolygonize.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestPolygonize.xml"
+size = 1949
+sha256 = "02da56f2e813865ed4b578c5cee760197184f641a263b0c4bb29bb19d60ecc2e"
+
+[[file]]
+path = "general/TestPreparedPointPredicate.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestPreparedPointPredicate.xml"
+size = 894
+sha256 = "8c73c8c8a8f7871d874683781bc0ec8b35464d9b61c920ffa196e4cce3293b05"
+
+[[file]]
+path = "general/TestPreparedPolygonPredicate.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestPreparedPolygonPredicate.xml"
+size = 8607
+sha256 = "d23f674512caec8feabec8f333f09b28c1beb5f79923e272687a0ef232f9baf9"
+
+[[file]]
+path = "general/TestPreparedPredicatesWithGeometryCollection.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestPreparedPredicatesWithGeometryCollection.xml"
+size = 2572
+sha256 = "db77d249a335e52eb02fb97fa0327d8dc5ab8defe18008e6c449367d7abdba94"
+
+[[file]]
+path = "general/TestRectanglePredicate.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestRectanglePredicate.xml"
+size = 9074
+sha256 = "5513143f31f67e97f3acd9d14009e9c083c335c4660d955b240f6ee6d5c8ade8"
+
+[[file]]
+path = "general/TestRelateAA.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestRelateAA.xml"
+size = 6790
+sha256 = "83febf7cca464fc9341a8ab3102dd4ef03b4890c7ff65af56ceb754bf7aaf532"
+
+[[file]]
+path = "general/TestRelateLA.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestRelateLA.xml"
+size = 4228
+sha256 = "1e963c2ebc29b7b7cb729da982e68b9a99d42bf2bae131c5d96a070bf9644c7f"
+
+[[file]]
+path = "general/TestRelateLL.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestRelateLL.xml"
+size = 8375
+sha256 = "a1385309de8b568da0716c0ee8f58ca376a99e200139c8d24362d69a269bd613"
+
+[[file]]
+path = "general/TestRelatePA.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestRelatePA.xml"
+size = 10126
+sha256 = "888d2813a55eb0401aaa44c276321e7acd46a8b718e28c1cb10b21abdb1dc1f2"
+
+[[file]]
+path = "general/TestRelatePL.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestRelatePL.xml"
+size = 1849
+sha256 = "49f515557a392ffd1fc8403dc399070e68b5619b7f71b85b4e2676b2f36316e0"
+
+[[file]]
+path = "general/TestRelatePP.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestRelatePP.xml"
+size = 909
+sha256 = "03677484dd132efa810917f29b2ee8e186b9a0db50de24acedb682f98891ed84"
+
+[[file]]
+path = "general/TestSimple.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestSimple.xml"
+size = 8918
+sha256 = "cfbe44160eeab6848aac0c4974b7fba7fd8799afb1601d6815c05ae15c2d2fd2"
+
+[[file]]
+path = "general/TestSimplify.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestSimplify.xml"
+size = 7519
+sha256 = "7baeb3dd30da58a823779a1fe364cd0159cdd304e343911461e2e06c6fa3c30e"
+
+[[file]]
+path = "general/TestUnaryUnion.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestUnaryUnion.xml"
+size = 4578
+sha256 = "b19e80d53b894b11ac5176cecd564926e980d7e9d4b88d33107df47a2ea2ea23"
+
+[[file]]
+path = "general/TestUnaryUnionFloating.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestUnaryUnionFloating.xml"
+size = 17595
+sha256 = "543d70830417aee945d4b4b1751d6b9f25ed95e7f4806bc09d09520c363d2eba"
+
+[[file]]
+path = "general/TestValid.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestValid.xml"
+size = 22718
+sha256 = "898dedbd6af78dce4ca35ffc168e9cf2e343f1b8b444e5dcb602912f2f27703a"
+
+[[file]]
+path = "general/TestValid2-big.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestValid2-big.xml"
+size = 592
+sha256 = "1120842b9bd0de1a9dc33c6346beae2195afbc2e4ec5c100394b8b83baea5f94"
+
+[[file]]
+path = "general/TestValid2.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestValid2.xml"
+size = 132379
+sha256 = "df434ffcfc594d485e6aeb76b014357e763696e2781a2b2180385a5a6988f6f6"
+
+[[file]]
+path = "general/TestWithinDistance.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/general/TestWithinDistance.xml"
+size = 3772
+sha256 = "baccf461c87c95dd7fc8db4181fb677617e7c5d9e7d246ce09121463a69cc81f"
+
+[[file]]
+path = "misc/GEOSBuffer.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/misc/GEOSBuffer.xml"
+size = 18150
+sha256 = "ef8ba978689c9cf1f942caa41c70e0240861eaae9e25452c6e3d3706e04c0abc"
+
+[[file]]
+path = "misc/TestBufferExternal.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/misc/TestBufferExternal.xml"
+size = 3772
+sha256 = "d94b640405c92f92dc4817eb9348566b8f6fd5729e714e3194c346c43530df01"
+
+[[file]]
+path = "misc/TestBufferExternal2.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/misc/TestBufferExternal2.xml"
+size = 470326
+sha256 = "e5c4642de2ea36071e2c25a66ebc42eb780a01ec3f1ead524156d6a4b0a272b5"
+
+[[file]]
+path = "misc/TestBufferJagged.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/misc/TestBufferJagged.xml"
+size = 130257
+sha256 = "f0180b82db18a491fbd33a8b7fced2be1118c9336485115d9614e8a6df5c5d9f"
+
+[[file]]
+path = "misc/TestInvalidA.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/misc/TestInvalidA.xml"
+size = 19903
+sha256 = "c6ed15a76ac506faa98a2534cc0c94b6c32f7cd4af9c85625cc974bafdcb539b"
+
+[[file]]
+path = "misc/TestOverlay.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/misc/TestOverlay.xml"
+size = 33681
+sha256 = "7f0613d994c02a2c28ae5eae81a72137508aa45dacea78cbcff9425796e9d7dc"
+
+[[file]]
+path = "misc/TestRelateGC.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/misc/TestRelateGC.xml"
+size = 28864
+sha256 = "8aa946d9a95618c3941af10bfebdc092de255eea7460c42a3374c214a0693fee"
+
+[[file]]
+path = "misc/TestValid.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/misc/TestValid.xml"
+size = 659
+sha256 = "29ea11dca6c5e4c2a74f9b663711fda7acb0af16f421f5974798f013c617404a"
+
+[[file]]
+path = "misc/geos-bug356-buffer.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/misc/geos-bug356-buffer.xml"
+size = 2159
+sha256 = "35d2514c1d6caa77b3990c236cb05a864715906f54b6097aba835388be4710e3"
+
+[[file]]
+path = "misc/geos-bug838-union.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/misc/geos-bug838-union.xml"
+size = 1436
+sha256 = "495b0e59f2bcee7778354cc4a2704a833c915227aca5542dd92838ab6c1fe641"
+
+[[file]]
+path = "robust/MagnifyTopology.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/MagnifyTopology.xml"
+size = 6982
+sha256 = "f05bdedd1657a7fd8a28b3b672c0f9caea5f79eac38fea1646df38e1263764ca"
+
+[[file]]
+path = "robust/TestBufferJagged.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/TestBufferJagged.xml"
+size = 130306
+sha256 = "9cced7a585d07c73c104ed6a07f389dd5debd27476be4c1462a863b8535d5632"
+
+[[file]]
+path = "robust/TestRobustRelate.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/TestRobustRelate.xml"
+size = 376
+sha256 = "cf9b9e4d1a7b070e002d4bc7e661a16d2b84692c2f4621d778dae7a33f3ebc6e"
+
+[[file]]
+path = "robust/TestRobustRelateFloat.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/TestRobustRelateFloat.xml"
+size = 778
+sha256 = "0c55b1f447cdb71e7e4d95eecf957dd22486feb3290b970464681bf485eeaac8"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-1034.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-1034.xml"
+size = 572510
+sha256 = "ec3d79c9e8005dc8c2fa91b46418bb12e16df782f9420aef7b45ff2c321edf6f"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-1046-union-lines.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-1046-union-lines.xml"
+size = 16220
+sha256 = "a60f8cd8ee3ca0e018a368f557f4cb400cc877e403dc0865a84b82e1db9791b1"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-1051.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-1051.xml"
+size = 130396
+sha256 = "bc80ecefc0ce6802b2c1b685af676bc7967cf7d67fc9e90e9aa65bb0104ea6be"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-153.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-153.xml"
+size = 1610
+sha256 = "1aba08835d719b402ccaf1cd9e67d5c26c804099783f852b32b154bf593e3625"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-234.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-234.xml"
+size = 432
+sha256 = "8be8a2927c9721c220c8520a7b8b93f45408952c106e3956ecd04102cbe71293"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-275.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-275.xml"
+size = 11359
+sha256 = "1584052f6bc5e8588e136381c9c0af02cd8e42886aaab1b3ff4faf8f164d85b5"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-350.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-350.xml"
+size = 1480
+sha256 = "68d72314a264aba20c6f47ecbecd52a3469fc25bdd77b5ed0e65904a7cd9e7ec"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-358.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-358.xml"
+size = 73990
+sha256 = "7372d82e83d89a0e673b9117f0237ae9e8d0f79316beee00e07cacaa03bd49ff"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-360.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-360.xml"
+size = 1510
+sha256 = "fd0eaad077a80c24c7864efd3a9c9b4b330b376736ad807e583f92b7169f3e84"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-368.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-368.xml"
+size = 3751
+sha256 = "4cb2d066aefe3c4d026552a9f7dcd40de384a6f3986e723b758066ec60a3c37b"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-392-lines.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-392-lines.xml"
+size = 223401
+sha256 = "ea17df21fba6bd19b7b76e4af3975486631ff5faa9b67868f6011f6206b53071"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-392.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-392.xml"
+size = 39299
+sha256 = "13da2ede14c26ca2a19fff99e79aecd8b31c021cf23c238eb18edefef7ec63a0"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-398.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-398.xml"
+size = 1137
+sha256 = "4f6595431cda453902fd4032b7160518662f31db05560ae3e0c2b126247838ce"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-459.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-459.xml"
+size = 767
+sha256 = "64b2478d3c02c1c0783cc203fb490d23021ff234da529c8698b2fa5654c0c95e"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-488.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-488.xml"
+size = 5972
+sha256 = "afaf32cfa48b4e416d57f64b0475ea1f2ddb0393f9f2d4a136b297de73daf482"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-522.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-522.xml"
+size = 578
+sha256 = "d311dc8c7ad2ac8b5133d63221d2546e38002ba4e4ce3a86c244b9dc16c9d244"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-527.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-527.xml"
+size = 427
+sha256 = "41458249fb8ee14a7dd4e3e0747af4487f0ef7e1b77b72357df4321d2ec6a59e"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-586.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-586.xml"
+size = 1341
+sha256 = "d78aa435ff78532c7b9a6a6a798a658354f157215b023743a306ec67d2ec5dd8"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-599.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-599.xml"
+size = 2345
+sha256 = "c571bd50bc46839e45f154687e2cfd3c705cf1ae88da92d8f322d6603a3cb1ec"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-600-lines.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-600-lines.xml"
+size = 254911
+sha256 = "7e71a46e9ede65309de56e8423b705afc0842e770f9836a216ba0e670013ad58"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-615.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-615.xml"
+size = 3078
+sha256 = "6887e4657655fc24108d02dc8c0534094bd1bd1085d1bb6ba2ca343f2e415c10"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-737.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-737.xml"
+size = 2026
+sha256 = "790151db23f6d90ace7d39243a22e27c57f4e3ed9f6c3144f2ebb3228709f9f1"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-837.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-837.xml"
+size = 111334
+sha256 = "5a14828a83a6929ee88e42537d979fe8ad24198e0b13e56bb2bc0ae4a8d1f559"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-838.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-838.xml"
+size = 1397
+sha256 = "b8c771e19ef3d3385ae845096f1fc9987e15dc1ac8cd4bc17b9985d19ba3e43a"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-979.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-979.xml"
+size = 28996
+sha256 = "d251d3a6059470775d834e7fadbeb3fdc345a23ba05516511882da68a89ec6b2"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-994.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-994.xml"
+size = 15561
+sha256 = "520a85a39ed93aca311f94dda12a89f32a37cf2fc1903a5fd6a579dc2492cfec"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-997-union-fail.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-997-union-fail.xml"
+size = 1105
+sha256 = "ff85908766eeec3fb714878664272d3deb24c309a1800934f4f313901c0faf68"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-997-union-slow.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-997-union-slow.xml"
+size = 4550381
+sha256 = "684d5380239d7ce4be7b838828ae78cf2b458b7c41f486c03fc0ffd309c9b688"
+
+[[file]]
+path = "robust/overlay/TestOverlay-geos-list.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-geos-list.xml"
+size = 23684
+sha256 = "9b51acc7886cd263892b109bfb81e100f5bc608f391a6a4eb2997f519006a7ca"
+
+[[file]]
+path = "robust/overlay/TestOverlay-gisse-345341-lines.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-gisse-345341-lines.xml"
+size = 730
+sha256 = "14464034ad3b0f124ab4917c28c45434bbc59f9fc2df1e6a523d038882f42765"
+
+[[file]]
+path = "robust/overlay/TestOverlay-isochrone.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-isochrone.xml"
+size = 244190
+sha256 = "b0e19681f57ccbddbb4a802e31ef93ec73f01a84998b9c820fe84ce538653ffd"
+
+[[file]]
+path = "robust/overlay/TestOverlay-jts-300.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-jts-300.xml"
+size = 30512
+sha256 = "13f67f95e2b0097e059d410288cb3da8cb6d05739a991852486a73050463e810"
+
+[[file]]
+path = "robust/overlay/TestOverlay-jts-798.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-jts-798.xml"
+size = 1881
+sha256 = "add19bf808e906cd940ea5a3cd61a519221b263ac04ef90d97ff77ea7aef3620"
+
+[[file]]
+path = "robust/overlay/TestOverlay-jts-808.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-jts-808.xml"
+size = 6255
+sha256 = "c52b54261415619474913cbb37268d6522ae1ce9f99d401728eb5c9ba39e92c6"
+
+[[file]]
+path = "robust/overlay/TestOverlay-misc-1.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-misc-1.xml"
+size = 26222
+sha256 = "3f8a560f1db8c1d4be4290ffb7cc72896691f87a7820fe49bf3afdf28bdd49e5"
+
+[[file]]
+path = "robust/overlay/TestOverlay-misc-2.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-misc-2.xml"
+size = 45476
+sha256 = "76c395edc36ed1a1feb7fe45b1fc8b1098d00559cae456e1534044deab5a998c"
+
+[[file]]
+path = "robust/overlay/TestOverlay-misc-3.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-misc-3.xml"
+size = 3752
+sha256 = "a835ec6ad72ae8a03e9be3738d6b6140d8e896c4f110fd4a412d10057388c43c"
+
+[[file]]
+path = "robust/overlay/TestOverlay-misc-4.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-misc-4.xml"
+size = 11667
+sha256 = "3eda87c7c315259ecf5935b8767424f77fc2b4a98a51f1e3889883ed7cf52909"
+
+[[file]]
+path = "robust/overlay/TestOverlay-osmwater.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-osmwater.xml"
+size = 19736
+sha256 = "d07d763901feba099d028b56e9b38ca46dc97e6b5b2f83032f44bee45d60e28e"
+
+[[file]]
+path = "robust/overlay/TestOverlay-pg-2055.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-pg-2055.xml"
+size = 727
+sha256 = "41eb3d0ef5328a040856541ccb2f9825ec043708e05a924308e6858f88044d89"
+
+[[file]]
+path = "robust/overlay/TestOverlay-pg-2176.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-pg-2176.xml"
+size = 2537
+sha256 = "360cdb38df29b634c800025526df8c8e6916cb0d5e71bd2c56807bdb3243d431"
+
+[[file]]
+path = "robust/overlay/TestOverlay-pg-4182-2.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-pg-4182-2.xml"
+size = 64296
+sha256 = "0966fbf823c4a08a7ea03c99e8bc5b52130b8fe6c7c3703a7d79f497b511eb27"
+
+[[file]]
+path = "robust/overlay/TestOverlay-pg-4538.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-pg-4538.xml"
+size = 22423
+sha256 = "837d48e2aca6c475fb802ad42129bbacfc73d1ae7727a02e8a939d81dbf0c656"
+
+[[file]]
+path = "robust/overlay/TestOverlay-pg-4738.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-pg-4738.xml"
+size = 320861
+sha256 = "3e57d149ea83c8ea2ffd659923907923d2bdb3c1ed67ee5e594df2b12964399d"
+
+[[file]]
+path = "robust/overlay/TestOverlay-pg-list.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-pg-list.xml"
+size = 70486
+sha256 = "a6e346a646d44e40f295e030f5cf47c91d82eb661b2e2ca07c237d66e52d25e2"
+
+[[file]]
+path = "robust/overlay/TestOverlay-qgis-29400.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-qgis-29400.xml"
+size = 10274
+sha256 = "505bd89936fcf9a18cc95a7503e3e6799c03df4d2928161dee75e9866f6cbf1f"
+
+[[file]]
+path = "robust/overlay/TestOverlay-qgis-31552.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-qgis-31552.xml"
+size = 12883
+sha256 = "cd887fd353fb94dabfdced2b43e0a4ca9ac03189faaae3205cb0d6bc6fb4855e"
+
+[[file]]
+path = "robust/overlay/TestOverlay-qgis-37032.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-qgis-37032.xml"
+size = 5254
+sha256 = "9d8da9a3a92c3f828eb6659e0d53c42a0a086705e7dcdcf312438c0760432356"
+
+[[file]]
+path = "robust/overlay/TestOverlay-rsf-794.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-rsf-794.xml"
+size = 27879
+sha256 = "c7211b0773407f8401cfaa315860bb3c14d96d9d082b0424429926f17e2ca37b"
+
+[[file]]
+path = "robust/overlay/TestOverlay-shapely-829.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-shapely-829.xml"
+size = 56250
+sha256 = "6b955d6dd002edf94e180a0fb484597f6f68b70d6b977919f2939a43be0be68e"
+
+[[file]]
+path = "robust/overlay/TestOverlay-stmlf.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/robust/overlay/TestOverlay-stmlf.xml"
+size = 6386238
+sha256 = "445b53350219530aec413e109f8bc9d8c766459d94a33206122d6d6faaccbe1c"
+
+[[file]]
+path = "validate/TestRelateAA-big.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/validate/TestRelateAA-big.xml"
+size = 967
+sha256 = "f4cffe2cb7ba26af224edf78e2d2e160f90262d63568657bb9d632be565cd17a"
+
+[[file]]
+path = "validate/TestRelateAA.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/validate/TestRelateAA.xml"
+size = 123598
+sha256 = "fea19b88c98debe3eadeb777d591351a81426763a6b7d7adf1a23cac340d5b8a"
+
+[[file]]
+path = "validate/TestRelateAC.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/validate/TestRelateAC.xml"
+size = 1231
+sha256 = "3ff63e5c34078670a52c7e8450d615d4a7c8774942b7b433ad454e4dc654b3d8"
+
+[[file]]
+path = "validate/TestRelateLA.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/validate/TestRelateLA.xml"
+size = 83546
+sha256 = "0befb9ab98e273c7f919390d17198ca69a2b932a9b99ea9f782e58fa68f6bccd"
+
+[[file]]
+path = "validate/TestRelateLC.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/validate/TestRelateLC.xml"
+size = 2050
+sha256 = "ea16fb56d027a8dd3105286cc188e823cc463a31dfd47c991013a71badbbd0e4"
+
+[[file]]
+path = "validate/TestRelateLL.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/validate/TestRelateLL.xml"
+size = 150802
+sha256 = "48b9da7a7ae4cba690586eaf875dd70c0cbf3ee84b2c41e03cbd0e3fa3abb4ea"
+
+[[file]]
+path = "validate/TestRelatePA.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/validate/TestRelatePA.xml"
+size = 42716
+sha256 = "f330e35efc7c6fb4586a75fb538d529001a43357ebd36d06afa7237077e03076"
+
+[[file]]
+path = "validate/TestRelatePL.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/validate/TestRelatePL.xml"
+size = 102543
+sha256 = "0dfb1b22d3556788fac2a7cc139f3e5fa2287b5378f78f3f0c9b26fa3b956987"
+
+[[file]]
+path = "validate/TestRelatePP.xml"
+url = "https://raw.githubusercontent.com/locationtech/jts/6e95fe82feb986a7aa657f4ffa406d8c290af509/modules/tests/src/test/resources/testxml/validate/TestRelatePP.xml"
+size = 12819
+sha256 = "84f49fea7b8c2ab37c17f69624167b8d8dc642bcdd6d1a13c4250f9da240da3a"
