@@ -8,7 +8,8 @@ publish = false
 
 [dependencies]
 geom-core = { workspace = true, features = ["std"] }
-geom-io = { workspace = true, features = ["std", "wkt"] }
+geom-geo = { workspace = true, features = ["std"] }
+geom-io = { workspace = true, features = ["std", "geojson", "wkb", "wkt"] }
 proptest = { workspace = true }
 roxmltree = { workspace = true }
 

@@ -15,6 +15,7 @@ use geom_core::{
     Geometry, GeometryCollection, LineString, LinearRing, MultiLineString, MultiPoint,
     MultiPolygon, Point, Point2, Polygon, Vector,
 };
+use geom_geo::GeoGeometry;
 use proptest::collection::vec;
 use proptest::prelude::*;
 
@@ -139,4 +140,26 @@ pub fn geometry() -> impl Strategy<Value = Geometry<f64>> {
     simple.prop_recursive(2, 12, 4, |inner| {
         vec(inner, 0..4).prop_map(|g| GeometryCollection(g).into())
     })
+}
+
+/// Geometry of any type, with or without Z and M. Some of them are NaN.
+pub fn geo_geometry() -> impl Strategy<Value = GeoGeometry<f64>> {
+    let number = || {
+        prop_oneof![
+            9 => proptest::num::f64::NORMAL | proptest::num::f64::ZERO,
+            1 => Just(f64::NAN),
+        ]
+    };
+    (
+        geometry(),
+        any::<[bool; 2]>(),
+        vec([number(), number()], 1..50),
+    )
+        .prop_map(|(planar, [has_z, has_m], numbers)| {
+            let mut count = 0;
+            planar.for_each_point(&mut |_| count += 1);
+            let list = |i: usize| numbers.iter().cycle().take(count).map(|n| n[i]).collect();
+            let (z, m) = (has_z.then(|| list(0)), has_m.then(|| list(1)));
+            GeoGeometry::new(planar, z, m).expect("one per point")
+        })
 }

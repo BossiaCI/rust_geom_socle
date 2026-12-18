@@ -30,7 +30,7 @@ ALLOWED_INTERNAL = {
     },
     # Development tools (not published).
     "geom-viz": {"geom-core"},
-    "geom-testkit": {"geom-core", "geom-io"},
+    "geom-testkit": {"geom-core", "geom-geo", "geom-io"},
 }
 
 # External dependencies allowed in published crates. Any addition requires an ADR.

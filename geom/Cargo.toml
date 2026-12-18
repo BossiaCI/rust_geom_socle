@@ -38,6 +38,10 @@ robust = "1"
 rstar = "0.14"
 roxmltree = "0.21"
 
+# Formats and conversions, behind features of geom-io (ADR-011, ADR-013).
+serde = { version = "1", default-features = false, features = ["alloc"] }
+serde_json = { version = "1", default-features = false, features = ["alloc", "float_roundtrip"] }
+
 [workspace.lints.rust]
 unsafe_code = "deny"
 missing_docs = "warn"
