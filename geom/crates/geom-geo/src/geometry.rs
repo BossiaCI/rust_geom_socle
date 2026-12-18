@@ -217,12 +217,11 @@ mod tests {
         assert_eq!(coords[15].x, 6.0);
         assert_eq!(coords[19].x, 8.0);
 
-        let wrong = GeoGeometry::new(everything(), None, Some(vec![0.0; 23]));
-        let error = Error::WrongCount {
-            expected: 24,
-            actual: 23,
-        };
-        assert_eq!(wrong, Err(error));
+        for actual in [0, 23, 25] {
+            let wrong = GeoGeometry::new(everything(), None, Some(vec![0.0; actual]));
+            let expected = 24;
+            assert_eq!(wrong, Err(Error::WrongCount { expected, actual }));
+        }
         let flat = GeoGeometry::from(everything());
         assert_eq!((flat.dims(), flat.points_3d()), (Dims::Xy, None));
         assert_eq!(flat.coords()[0].z, None);

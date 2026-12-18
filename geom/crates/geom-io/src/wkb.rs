@@ -88,7 +88,7 @@ const fn error(position: usize, problem: WkbProblem) -> Error {
 struct Reader<'a> {
     bytes: &'a [u8],
     position: usize,
-    /// Of the part being read.
+    /// Of the part being read. Each part has its own header, and nothing follows its parts.
     order: ByteOrder,
     /// The same for all parts.
     dims: Option<Dims>,
@@ -215,16 +215,13 @@ impl Reader<'_> {
         kind: u32,
         mut part: impl FnMut(&mut Self) -> Result<I, Error>,
     ) -> Result<Vec<I>, Error> {
-        let order = self.order;
         self.list(|r| {
             let start = r.position;
             let actual = r.header()?;
             if actual != kind {
                 return Err(error(start + 1, WkbProblem::UnexpectedType(actual)));
             }
-            let part = part(r)?;
-            r.order = order;
-            Ok(part)
+            part(r)
         })
     }
 
@@ -242,15 +239,7 @@ impl Reader<'_> {
                 MultiLineString(self.parts(LINE_STRING, Self::line_string)?).into()
             }
             MULTI_POLYGON => MultiPolygon(self.parts(POLYGON, Self::polygon)?).into(),
-            GEOMETRY_COLLECTION => {
-                let order = self.order;
-                let parts = self.list(|r| {
-                    let part = r.geometry(depth + 1)?;
-                    r.order = order;
-                    Ok(part)
-                })?;
-                GeometryCollection(parts).into()
-            }
+            GEOMETRY_COLLECTION => GeometryCollection(self.list(|r| r.geometry(depth + 1))?).into(),
             kind => return Err(error(start + 1, WkbProblem::UnexpectedType(kind))),
         })
     }

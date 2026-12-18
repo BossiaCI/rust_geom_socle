@@ -241,7 +241,7 @@ Base de calcul : 12,5 h par semaine. Total d'environ 76 semaines de travail, soi
 Ce jalon a été avancé : il était en phases 8 et 9 dans la feuille de route (I1).
 
 **Tâches**
-1. Trait `SpatialIndex<T, N>` : `insert`, `remove`, `query_aabb`, `nearest`, `nearest_k`, `within_radius`, `bulk_load`.
+1. Trait `SpatialIndex<T, N>` : `bulk_load`, `query_aabb`, `nearest`, `nearest_k`, `within_radius`. `insert`, `remove` et `nearest_by` (distance exacte à une forme) n'existent que sur le R-tree, car le k-d tree est statique.
 2. R-tree : chargement en masse STR, insertion et suppression (R*-tree pour la répartition). Requêtes par itérateurs sans allocation.
 3. k-d tree statique (construction par médiane).
 4. Courbes Z-order et Hilbert (tri et partitionnement).
@@ -252,6 +252,18 @@ Ce jalon a été avancé : il était en phases 8 et 9 dans la feuille de route (
 - Le résultat de chaque requête est identique à celui d'une recherche linéaire sur 10⁴ requêtes aléatoires (oracle).
 - Benchmark de 10⁴ à 10⁷ points : la latence médiane de `query_aabb` (petite fenêtre) et de `nearest` croît au plus de ×2 entre 10⁵ et 10⁷, ce qui est cohérent avec une croissance logarithmique. Performance ≤ 2 × `rstar` sur le même jeu.
 - 1 heure de fuzzing par format sans panique.
+
+**Résultat** (Apple M3 Pro, points uniformes, temps médians)
+
+| Requête | 10⁵ points | 10⁷ points | Croissance | `rstar`, 10⁷ points |
+|---|---|---|---|---|
+| `query_aabb`, R-tree (10 résultats) | 0,47 µs | 0,98 µs | ×2,1 | 1,40 µs |
+| `nearest`, R-tree | 0,34 µs | 0,93 µs | ×2,8 | 1,07 µs |
+| `nearest`, k-d tree | 0,18 µs | 0,54 µs | ×3,0 | 1,07 µs |
+
+- Performance : au pire 1,15 fois le temps de `rstar` (`query_aabb` sur 10⁵ points), et moins que lui sur 10⁷ points, au chargement et à l'insertion. **Critère atteint.**
+- Croissance : **le seuil de ×2 n'est pas atteint** (`rstar` : ×2,4 à ×3,4). La cause est le cache du processeur, et non l'algorithme : avec des requêtes groupées dans une zone de 10 000 points, le temps est le même sur 10⁵ et 10⁷ points.
+- Oracle : 10⁴ cas aléatoires par dimension (1, 2, 3 et 5) dans la CI, identiques à la recherche linéaire.
 
 ---
 

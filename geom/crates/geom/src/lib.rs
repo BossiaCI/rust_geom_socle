@@ -48,6 +48,9 @@ pub mod prelude {
         MultiPoint, MultiPolygon, Perimeter, Polygon, Ray, Rectangle, Segment, SignedArea,
         Triangle,
     };
+    pub use geom_geo::GeoGeometry;
+    pub use geom_index::{KdTree, RTree, SpatialIndex};
+    pub use geom_io::Feature;
     pub use geom_linalg::{
         Affine, Affine2, Affine3, Matrix, Matrix2, Matrix3, Matrix4, Point, Point2, Point3,
         Transform, UnitQuaternion, UnitVector, Vector, Vector2, Vector3,

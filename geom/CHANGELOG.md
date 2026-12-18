@@ -19,7 +19,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `geom-io`: WKT reader and writer in 2D, behind the `wkt` feature.
 - `geom`: `prelude` with the common types and traits.
 - `geom-algo`: `segment_intersection`, `convex_hull`, `triangulate` (polygons with holes), `Simplify` (Douglas–Peucker and Visvalingam–Whyatt), `ClipByRect`, `Validate` (OGC validity), `hausdorff_distance` and `frechet_distance`.
-- `geom-core`: `IndexedMesh`.
+- `geom-core`: `IndexedMesh`, `Geometry::for_each_point`.
+- `geom-index`: `RTree`, which can change, and `KdTree`, in any dimension, with the `SpatialIndex` queries; Z-order and Hilbert curves.
+- `geom-geo`: `GeoGeometry`, a geometry with the Z and M coordinates of its points (ADR-005).
+- `geom-io`: WKB and EWKB (feature `wkb`), GeoJSON (feature `geojson`), `Feature`; conversions from and to `geo-types`, `glam` and `nalgebra` (features of the same names, ADR-011).
+- `geom-linalg`: conversions from and to `mint` (feature `mint`).
 - Development crates: SVG export with examples (`geom-viz`), `proptest` generators of valid polygons (`geom-testkit`).
 - Layered workspace: `geom-num`, `geom-linalg`, `geom-core`, `geom-topo`, `geom-index`, `geom-algo`, `geom-curves`, `geom-geo`, `geom-io`, `geom` facade; development crates `geom-viz` and `geom-testkit`.
 - `no_std` in every kernel crate, with `std` (default) and `libm` features.
