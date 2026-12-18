@@ -21,11 +21,11 @@
 
 Option 3.
 
-- **Statique** : `Point<T, const N: usize>`, `Vector<T, N>` et `Matrix<T, R, C>`, stockés dans des tableaux `[T; N]` (colonnes majeures pour `Matrix`). Alias `Point2<T>` et `Point3<T>`. Ces trois types sont **définis dans `geom-linalg`**, puisque les transformations s'appliquent aux points, et réexportés par `geom-core` et la façade.
+- **Statique** : `Point<T, const N: usize>`, `Vector<T, N>` et `Matrix<T, R, C>`, stockés dans des tableaux : `[T; N]` pour `Point` et `Vector`, `[[T; R]; C]` pour `Matrix` (C colonnes de R éléments, ordre colonnes majeures). Alias `Point2<T>` et `Point3<T>`. Ces trois types sont **définis dans `geom-linalg`**, puisque les transformations s'appliquent aux points, et réexportés par `geom-core` et la façade.
 - **Affine** : `Affine<T, N> { linear: Matrix<T, N, N>, translation: Vector<T, N> }`. La composition et l'inverse sont calculés sans matrice homogène.
 - **Projective** : `Projective<T, const N: usize, const M: usize>`, qui stocke une `Matrix<T, M, M>` et vérifie `const { assert!(M == N + 1) }` à la compilation. Un alias `Projective3<T> = Projective<T, 3, 4>` est fourni.
 - **Comportement commun** : un trait `Transform<T, N>` avec `apply_point` seulement, implémenté par les deux.
-- **Vecteurs** : `Affine::apply_vector(v)` applique la partie linéaire, qui ne dépend pas de la position. Une transformation projective, elle, déforme un vecteur différemment selon l'endroit (pour f(x) = x / (x + 1), un déplacement de 1 devient 1/2 en x = 0 mais 1/6 en x = 1). `Projective` fournit donc `apply_vector_at(point, v)`, qui applique la différentielle au point donné, et pas d'`apply_vector`.
+- **Vecteurs** : `Affine::apply_vector(v)` applique la partie linéaire, qui ne dépend pas de la position. Une transformation projective, elle, déforme un vecteur différemment selon l'endroit (pour f(x) = x / (x + 1), la différentielle f′(x) = 1 / (x + 1)² multiplie un vecteur par 1 en x = 0, mais par 1/4 en x = 1). `Projective` fournit donc `apply_vector_at(point, v)`, qui applique la différentielle au point donné, et pas d'`apply_vector`.
 - **Dynamique (J11)** : `PointD<T>` et `VectorD<T>`, dont la dimension est fixée à la construction, avec conversions vers et depuis le statique. Le choix du stockage est reporté à J11 : `Vec<T>`, ou un tableau en ligne pour N ≤ 4 écrit à la main (pas de dépendance `smallvec` dans le noyau, voir ADR-0013).
 
 ## Conséquences
