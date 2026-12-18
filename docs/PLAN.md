@@ -58,7 +58,7 @@ Chaque décision est consignée dans `docs/adr/NNNN-titre.md` (contexte, options
 | ADR | Sujet | Décision proposée |
 |---|---|---|
 | 001 | Toolchain et MSRV | Rust stable uniquement (MSRV = stable − 2 versions), édition 2024. Nightly seulement derrière la feature `nightly`. |
-| 002 | Hiérarchie numérique | `Scalar` (anneau : `+ − ×`, `zero`, `one`, `Copy`, `PartialOrd`) ⊂ `Real` (division, `abs`) ⊂ `Float` (`sqrt`, trigonométrie, `epsilon`). Types visés : `i32`/`i64` (`Scalar`), `Ratio<i128>`/`BigRational` (`Real`, feature `exact`), `f32`/`f64` (`Float`). Trait `ExactPredicates` implémenté pour f64 (Shewchuk), f32 (promu en f64, exact), entiers (i128, domaine d'entrée documenté par prédicat) et les rationnels. |
+| 002 | Hiérarchie numérique | `Scalar` (anneau : `+ − ×`, `zero`, `one`, `Copy`, `PartialOrd`) ⊂ `Real` (division, `abs`) ⊂ `Float` (`sqrt`, trigonométrie, `epsilon`). Types visés, tous `Copy` : `i32`/`i64` (`Scalar`), `f32`/`f64` (`Float`). Trait `ExactPredicates` implémenté pour f64 (Shewchuk), f32 (promu en f64) et les entiers (i128), chacun sur un domaine d'entrée documenté avec variantes `checked_*`. `BigRational` (non `Copy`) hors hiérarchie, comme moteur interne des calculs exacts (feature `exact`). |
 | 003 | Dimension | Statique : `Point<T, const N>`, `Vector<T, N>`, `Matrix<T, R, C>` avec stockage `[T; N]`. Affine : `Affine<T, N> { linear: Matrix<T,N,N>, translation: Vector<T,N> }`. Projective : `Projective<T, N, const M: usize>` avec `const { assert!(M == N + 1) }`. Dynamique : `PointD<T>`, ajouté en J11 (stockage choisi à J11, sans dépendance `smallvec`). |
 | 004 | `no_std` | `#![no_std]` + `extern crate alloc` dans tous les crates du cœur. Feature `std` par défaut. Feature `libm` pour les fonctions mathématiques sans `std`. |
 | 005 | Coordonnées SIG | Le cœur ne manipule que des `Point<T, N>`. Z et M sont gérés dans `geom-io`/`geom-geo` par `GeoCoord<T>` et des conversions. |
@@ -79,7 +79,7 @@ Chaque décision est consignée dans `docs/adr/NNNN-titre.md` (contexte, options
 | Crate | Rôle | Dépend de | Jalon |
 |---|---|---|---|
 | `geom-num` | `Scalar`/`Real`/`Float`, `Tolerance`, `approx_eq`, prédicats exacts (orient2d/3d, incircle, insphere ; nD plus tard) | `num-traits` | J1 |
-| `geom-linalg` | `Vector`, `Matrix`, `Quaternion`, `Affine`, `Projective`, décompositions | `geom-num` | J2 |
+| `geom-linalg` | `Point`, `Vector`, `Matrix`, `Quaternion`, `Affine`, `Projective`, décompositions | `geom-num` | J2 |
 | `geom-core` | Primitives et formes, `Aabb`, `enum Geometry`, traits de mesure (`Area`, `Length`, `Centroid`, `BoundingBox`…), maillage indexé minimal `IndexedMesh` (sommets + triangles) | `geom-num`, `geom-linalg` | J3, puis J8 |
 | `geom-topo` | **J6** : graphe planaire 2D (overlay). **J9** : DCEL / demi-arêtes, maillages polygonaux, vérification de variété, puis B-Rep simple | `geom-core` | J6, J9 |
 | `geom-algo` | Mesures avancées, intersections, enveloppes, simplification, triangulations, booléens, buffer, DE-9IM | `geom-core`, `geom-topo`, `geom-index` | J4, J6, J8 |
@@ -146,18 +146,18 @@ Base de calcul : 12,5 h par semaine. Total d'environ 76 semaines de travail, soi
 **Critères de sortie**
 - Un commit vide passe la CI en moins de 5 minutes, avec le cache activé.
 - `cargo build --no-default-features --target wasm32-unknown-unknown` passe.
-- ADR 001 à 012 acceptés.
+- ADR 001 à 012 rédigés. Ceux qui ne sont pas encore appliqués restent « proposés » et sont acceptés au plus tard au jalon indiqué dans `docs/adr/README.md`.
 
 ---
 
 ### J1 : Scalaires, tolérances, prédicats (5 semaines, M1 et M2)
 
 **Tâches**
-1. Traits `Scalar`, `Real`, `Float` et leurs implémentations (i32, i64, f32, f64, `Ratio<i128>` derrière la feature `exact`).
+1. Traits `Scalar`, `Real`, `Float` et leurs implémentations (i32, i64, f32, f64). `BigRational` reste hors hiérarchie (ADR-0002).
 2. `Tolerance<T>`, `approx_eq(a, b, tol)` (absolu OU relatif), `ulps_eq`.
 3. Arithmétique d'expansion (Shewchuk) : `two_sum`, `two_product` (via FMA si disponible), `grow_expansion`, `scale_expansion`, `compress`.
 4. Prédicats adaptatifs en f64 : `orient2d`, `orient3d`, `incircle` (filtre rapide, puis adaptatif, puis exact). `insphere` est prévu en J8.
-5. Prédicats exacts sur entiers (i64 → i128) et rationnels, derrière le même trait `ExactPredicates`.
+5. Prédicats exacts sur entiers (i64 → i128), derrière le même trait `ExactPredicates`, avec domaines d'entrée et variantes `checked_*` ; référence `BigRational` pour les tests (feature `exact`).
 6. Sortie typée `enum Orientation { CounterClockwise, Clockwise, Collinear }`.
 7. Gestion explicite des NaN et des infinis : `Result` ou un état dédié, jamais un signe arbitraire.
 

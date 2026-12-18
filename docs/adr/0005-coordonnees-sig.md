@@ -1,6 +1,6 @@
 # ADR-0005 : Coordonnées SIG (Z et M)
 
-> **Summary (EN)** — The geometric core only knows `Point<T, N>`. OGC Z and M ordinates live in `geom-geo` / `geom-io`: each GIS geometry declares its layout once (`XY`, `XYZ`, `XYM`, `XYZM`) and stores its coordinates accordingly. Z is always preserved (3D readiness, R8); M is carried through vertex-preserving operations and dropped, with a documented rule, by operations that create vertices.
+> **Summary (EN)** — The geometric core only knows `Point<T, N>`. OGC Z and M ordinates live in `geom-geo` / `geom-io`: each GIS geometry declares its layout once (`XY`, `XYZ`, `XYM`, `XYZM`) and stores its coordinates accordingly. Z is always preserved (3D readiness, R8); M is carried through vertex-preserving operations; operations that create vertices interpolate M along the source segments where it is defined, and otherwise drop it, with the rule documented per operation.
 
 - **Statut** : proposé (2026-12-17), à accepter avant J5 (WKB) et J7
 - **Concerne** : `geom-core`, `geom-geo`, `geom-io`, `sig`, `carto`

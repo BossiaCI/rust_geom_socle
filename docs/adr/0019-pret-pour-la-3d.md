@@ -26,7 +26,7 @@ Option 3.
 |---|---|
 | `Camera { eye, target, up, fov_y, aspect, z_near }` : matrice de vue « look-at » et projection perspective générale | **Fait** (`plat-render`) |
 | Profondeur inversée (reverse-Z) et plan lointain à l'infini (`perspective_infinite_reverse`) : test `Greater`, effacement à 0 | **Fait**, et testé |
-| Tampon de profondeur `Depth32Float` toujours présent, y compris en 2D | **Fait** |
+| Tampon de profondeur `Depth32Float` toujours présent | **Fait** pour la seule passe existante (cube 3D) ; à appliquer aux passes 2D quand elles seront écrites (C1) |
 | Caméra cartographique (centre, cap, inclinaison, distance), qui produit `eye`, `target` et `up` ; la vue 2D est le cas « inclinaison = 0 » | C1 |
 | Coordonnées relatives à la caméra : positions en f64 côté CPU, origine par tuile, envoi au GPU en f32 relatif à la caméra | C1 |
 | Interface `TileSelector` qui reçoit un volume de vue (`Frustum`, J8). La première mise en œuvre accepte un rectangle | C1 |

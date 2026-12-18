@@ -22,7 +22,7 @@ Option 2, sous forme de sous-ensemble.
 - Couches : `background`, `fill`, `line`, `symbol`, `circle` et `raster` en C2 ; `hillshade` et `fill-extrusion` à l'étape 7 (T3).
 - Expressions : `get`, `has`, `match`, `case`, `coalesce`, `step`, `interpolate` (linéaire, exponentielle), `zoom`, les comparaisons et opérations arithmétiques, `to-string`, `concat`. Les autres sont ajoutées à la demande.
 - Le style est chargé avec un rapport : toute propriété ou expression non prise en charge produit un avertissement, jamais un échec silencieux.
-- Un tableau de conformité (`docs/style-conformance.md`) donne, pour chaque propriété, son état (pris en charge, partiel, non pris en charge).
+- Un tableau de conformité (`docs/style-conformance.md`, créé avec `plat-style` en M12 et tenu à jour à chaque ajout) donne, pour chaque propriété, son état (pris en charge, partiel, non pris en charge).
 - C'est une réimplémentation à partir de la spécification : aucun code de MapLibre n'est copié.
 - L'import ou l'export SLD pour le SIG sera décidé plus tard, dans un ADR à part.
 
