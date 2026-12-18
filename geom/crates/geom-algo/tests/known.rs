@@ -417,3 +417,43 @@ fn clipping_lines() {
     let expected = Geometry::from(MultiPoint(vec![pt(1.0, 1.0)]));
     assert_eq!(points.clip_by_rect(&unit), Some(expected));
 }
+
+/// Cuts through a point where a hole touches the outer ring, then beside it.
+#[test]
+fn clipping_where_rings_touch() {
+    let exterior = ring(&[[4.0, 1.0], [5.0, 3.0], [0.0, 5.0]]);
+    let hole = ring(&[[2.0, 4.0], [3.0, 3.0], [4.0, 1.0]]);
+    let shape = polygon(&[exterior, hole]);
+    assert!(shape.is_valid());
+    let left = |x| {
+        let rect = rect([-1.0, -1.0], [x, 9.0]);
+        shape.clip_by_rect(&rect).unwrap()
+    };
+    // The hole is whole, and only touches the outline at the cut.
+    let part = left(4.0);
+    assert_eq!((part.0.len(), part.0[0].holes().len()), (1, 1));
+    assert!(part.is_valid() && (part.area() - 4.3).abs() < 1e-12);
+    // The hole is open: it becomes a part of the outline.
+    let part = left(3.5);
+    assert!(part.is_valid() && part.0.iter().all(|p| p.holes().is_empty()));
+}
+
+/// The outline, a whole hole and an open one touch in a row: they separate two parts.
+#[test]
+fn clipping_where_holes_separate_the_parts() {
+    let whole = ring(&[[0.0, 5.0], [1.0, 4.0], [2.0, 5.0], [1.0, 6.0]]);
+    let cut = ring(&[[2.0, 5.0], [8.0, 4.0], [8.0, 6.0]]);
+    let shape = polygon(&[square(0.0, 10.0), whole, cut]);
+    assert!(shape.is_valid());
+    let parts = shape
+        .clip_by_rect(&rect([-1.0, -1.0], [5.0, 11.0]))
+        .unwrap();
+    assert_eq!(parts.0.len(), 2);
+    assert!(parts.is_valid());
+    assert!(
+        parts
+            .0
+            .iter()
+            .all(|p| p.holes().is_empty() && (p.area() - 23.25).abs() < 1e-12)
+    );
+}

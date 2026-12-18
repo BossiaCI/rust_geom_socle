@@ -102,7 +102,7 @@ fn sides<T: Copy>(ring: &[Point2<T>]) -> impl Iterator<Item = Segment<T>> + '_ {
 
 /// Adds the points where a ring touches a side of another one to this side. Rings then only
 /// touch at points they both have.
-fn split_where_rings_touch<T: Real + ExactPredicates>(rings: &mut [Vec<Point2<T>>]) {
+pub(crate) fn split_where_rings_touch<T: Real + ExactPredicates>(rings: &mut [Vec<Point2<T>>]) {
     if rings.len() < 2 {
         return;
     }

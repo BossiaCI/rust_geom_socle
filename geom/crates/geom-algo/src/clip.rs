@@ -3,13 +3,14 @@
 
 use alloc::vec::Vec;
 
-use geom_core::num::{ExactPredicates, Real};
+use geom_core::num::{ExactPredicates, Orientation, Real};
 use geom_core::{
     Aabb, BoundingBox, Contains, Geometry, GeometryCollection, LineString, LinearRing, Location,
     MultiLineString, MultiPoint, MultiPolygon, Point2, Polygon, Segment, Vector, Vector2,
 };
 
-use crate::exact::{by_position, in_domain};
+use crate::exact::{by_position, in_domain, orient};
+use crate::triangulate::split_where_rings_touch;
 
 /// Part of a geometry inside a box.
 pub trait ClipByRect<T> {
@@ -193,17 +194,17 @@ impl<T: Real + ExactPredicates> ClipByRect<T> for Polygon<T> {
         let oriented = self.clone().oriented();
         let path = |ring: &LinearRing<T>| {
             let mut points = ring.points().to_vec();
+            points.dedup();
             points.pop();
             points
         };
-        let mut pieces: Vec<Piece<T>> = oriented
-            .exterior()
-            .map(|ring| Piece {
-                exterior: path(ring),
-                holes: oriented.holes().iter().map(path).collect(),
-            })
-            .into_iter()
-            .collect();
+        let mut paths: Vec<Path<T>> = oriented.rings().iter().map(path).collect();
+        split_where_rings_touch(&mut paths);
+        let exterior = paths.remove(0); // The box exists, hence the ring.
+        let mut pieces = alloc::vec![Piece {
+            exterior,
+            holes: paths,
+        }];
         for axis in 0..2 {
             for (limit, keeps_larger) in [(rect.min()[axis], true), (rect.max()[axis], false)] {
                 let side = Side {
@@ -259,14 +260,20 @@ fn clip_piece<T: Real + ExactPredicates>(piece: Piece<T>, side: &Side<T>) -> Vec
     if let Some(exterior) = exterior {
         return alloc::vec![Piece { exterior, holes }];
     }
-    let mut pieces: Vec<Piece<T>> = join(chains, side)
-        .into_iter()
-        .map(|exterior| Piece {
-            exterior,
-            holes: Vec::new(),
-        })
-        .collect();
-    // A hole that is not cut belongs to the piece around it.
+    let mut paths = join(chains, side);
+    paths.extend(holes.into_iter().filter(|hole| hole.len() >= 3));
+    let (mut pieces, mut holes) = (Vec::new(), Vec::new());
+    for path in separate(paths) {
+        let orientation = LinearRing::from_open(path.clone()).map(|ring| ring.orientation());
+        match orientation {
+            Ok(Some(Orientation::CounterClockwise)) => pieces.push(Piece {
+                exterior: path,
+                holes: Vec::new(),
+            }),
+            Ok(Some(Orientation::Clockwise)) => holes.push(path),
+            _ => {} // Flat.
+        }
+    }
     for hole in holes {
         let around = match pieces.len() {
             1 => Some(0),
@@ -279,6 +286,108 @@ fn clip_piece<T: Real + ExactPredicates>(piece: Piece<T>, side: &Side<T>) -> Vec
         }
     }
     pieces
+}
+
+/// Paths with the same sides, such that none passes twice through a point, and that each
+/// connected part of the surface has a single outer path.
+///
+/// The surface is on the left of the paths, which do not cross but may touch: once cut, a
+/// hole that touched the outer ring becomes a part of it.
+fn separate<T: Real + ExactPredicates>(paths: Vec<Path<T>>) -> Vec<Path<T>> {
+    let (mut points, mut next) = (Vec::new(), Vec::new());
+    for path in &paths {
+        let first = points.len();
+        points.extend_from_slice(path);
+        next.extend(first + 1..=points.len());
+        if let Some(last) = next.last_mut() {
+            *last = first;
+        }
+    }
+    let mut previous = alloc::vec![0; next.len()];
+    for (i, n) in next.iter().enumerate() {
+        previous[*n] = i;
+    }
+    let mut order: Vec<usize> = (0..points.len()).collect();
+    order.sort_unstable_by(|a, b| by_position(&points[*a], &points[*b]));
+    let groups = order.chunk_by(|a, b| points[*a] == points[*b]);
+    // Number of the point, the same for all passages.
+    let mut names = alloc::vec![0; points.len()];
+    let mut following = next.clone();
+    let mut is_simple = true;
+    for (name, group) in groups.enumerate() {
+        group.iter().for_each(|i| names[*i] = name);
+        if group.len() > 1 {
+            is_simple = false;
+            turn_left_at(&points, &previous, &next, group, &mut following);
+        }
+    }
+    if is_simple {
+        return paths;
+    }
+
+    let mut loops = Vec::new();
+    let mut is_done = alloc::vec![false; points.len()];
+    // Place of each point in the current path.
+    let mut places: Vec<Option<usize>> = alloc::vec![None; points.len()];
+    for first in 0..points.len() {
+        let (mut path, mut i) = (Vec::new(), first);
+        while !core::mem::replace(&mut is_done[i], true) {
+            if let Some(place) = places[names[i]] {
+                // Back to the same point: what is between is a path of its own.
+                for j in &path[place..] {
+                    places[names[*j]] = None;
+                }
+                loops.push(path.split_off(place));
+            }
+            places[names[i]] = Some(path.len());
+            path.push(i);
+            i = following[i];
+        }
+        path.iter().for_each(|j| places[names[*j]] = None);
+        loops.push(path);
+    }
+    let path = |path: Vec<usize>| path.into_iter().map(|i| points[i]).collect();
+    loops.into_iter().map(path).collect()
+}
+
+/// Where paths touch, makes each of them continue along the sector of the surface that it
+/// follows.
+fn turn_left_at<T: Real + ExactPredicates>(
+    points: &[Point2<T>],
+    previous: &[usize],
+    next: &[usize],
+    group: &[usize],
+    following: &mut [usize],
+) {
+    let center = points[group[0]];
+    // Neighbors of the point, counterclockwise, with whether the path arrives from there.
+    let arrivals = group.iter().map(|i| (points[previous[*i]], true, *i));
+    let departures = group.iter().map(|i| (points[next[*i]], false, *i));
+    let mut spokes: Vec<_> = arrivals.chain(departures).collect();
+    let is_below = |p: &Point2<T>| is_in_second_half(&center, p);
+    spokes.sort_by(|(a, ..), (b, ..)| {
+        is_below(a)
+            .cmp(&is_below(b))
+            .then_with(|| match orient(center, *a, *b) {
+                Orientation::CounterClockwise => core::cmp::Ordering::Less,
+                Orientation::Clockwise => core::cmp::Ordering::Greater,
+                Orientation::Collinear => core::cmp::Ordering::Equal,
+            })
+    });
+    let pairs = || spokes.iter().zip(spokes.iter().cycle().skip(1));
+    // Arrivals and departures alternate, unless paths cross or share a side.
+    if pairs().all(|(a, b)| a.1 != b.1) {
+        for ((.., departure), (_, is_arrival, arrival)) in pairs() {
+            if *is_arrival {
+                following[*arrival] = next[*departure];
+            }
+        }
+    }
+}
+
+/// Whether the direction from the center to the point is in the second half turn.
+fn is_in_second_half<T: Real>(center: &Point2<T>, p: &Point2<T>) -> bool {
+    p.y() < center.y() || (p.y() == center.y() && p.x() < center.x())
 }
 
 fn is_around<T: Real + ExactPredicates>(exterior: &Path<T>, hole: &Path<T>) -> bool {

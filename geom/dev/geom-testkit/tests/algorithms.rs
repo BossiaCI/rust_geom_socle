@@ -184,6 +184,9 @@ proptest! {
             let area = polygon.area();
             prop_assert!((mesh.unwrap().area() - area).abs() < 1e-12, "{:?}", polygon);
             prop_assert!((parts[0].area() + parts[1].area() - area).abs() < 1e-12, "{:?}", polygon);
+            for part in &parts {
+                prop_assert_eq!(part.validate(), vec![], "{:?}", part);
+            }
         }
     }
 
