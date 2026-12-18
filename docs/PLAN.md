@@ -58,7 +58,7 @@ Chaque décision est consignée dans `docs/adr/NNNN-titre.md` (contexte, options
 | ADR | Sujet | Décision proposée |
 |---|---|---|
 | 001 | Toolchain et MSRV | Rust stable uniquement (MSRV = stable − 2 versions), édition 2024. Nightly seulement derrière la feature `nightly`. |
-| 002 | Hiérarchie numérique | `Scalar` (anneau : `+ − ×`, `zero`, `one`, `Copy`, `PartialOrd`) ⊂ `Real` (division, `abs`) ⊂ `Float` (`sqrt`, trigonométrie, `epsilon`). Types visés, tous `Copy` : `i32`/`i64` (`Scalar`), `f32`/`f64` (`Float`). Trait `ExactPredicates` implémenté pour f64 (Shewchuk), f32 (promu en f64) et les entiers (i128), chacun sur un domaine d'entrée documenté avec variantes `checked_*`. `BigRational` (non `Copy`) hors hiérarchie, comme moteur interne des calculs exacts (feature `exact`). |
+| 002 | Hiérarchie numérique | `Scalar` (anneau : `+ − ×`, `zero`, `one`, `Copy`, `PartialOrd`) ⊂ `Real` (division, `abs`) ⊂ `Float` (`sqrt`, trigonométrie, `epsilon`). Types visés, tous `Copy` : `i32`/`i64` (`Scalar`), `f32`/`f64` (`Float`). Trait `ExactPredicates` implémenté pour f64 (Shewchuk), f32 (promu en f64) et les entiers (i128), chacun sur un domaine d'entrée documenté (prédicats publics vérifiés qui renvoient `None` hors domaine, variantes `*_unchecked`). `BigRational` (non `Copy`) hors hiérarchie, comme moteur interne des calculs exacts (feature `exact`). |
 | 003 | Dimension | Statique : `Point<T, const N>`, `Vector<T, N>`, `Matrix<T, R, C>` avec stockage `[T; N]`. Affine : `Affine<T, N> { linear: Matrix<T,N,N>, translation: Vector<T,N> }`. Projective : `Projective<T, N, const M: usize>` avec `const { assert!(M == N + 1) }`. Dynamique : `PointD<T>`, ajouté en J11 (stockage choisi à J11, sans dépendance `smallvec`). |
 | 004 | `no_std` | `#![no_std]` + `extern crate alloc` dans tous les crates du cœur. Feature `std` par défaut. Feature `libm` pour les fonctions mathématiques sans `std`. |
 | 005 | Coordonnées SIG | Le cœur ne manipule que des `Point<T, N>`. Z et M sont gérés dans `geom-io`/`geom-geo` par `GeoCoord<T>` et des conversions. |
@@ -157,7 +157,7 @@ Base de calcul : 12,5 h par semaine. Total d'environ 76 semaines de travail, soi
 2. `Tolerance<T>`, `approx_eq(a, b, tol)` (absolu OU relatif), `ulps_eq`.
 3. Arithmétique d'expansion (Shewchuk) : `two_sum`, `two_product` (via FMA si disponible), `grow_expansion`, `scale_expansion`, `compress`.
 4. Prédicats adaptatifs en f64 : `orient2d`, `orient3d`, `incircle` (filtre rapide, puis adaptatif, puis exact). `insphere` est prévu en J8.
-5. Prédicats exacts sur entiers (i64 → i128), derrière le même trait `ExactPredicates`, avec domaines d'entrée et variantes `checked_*` ; référence `BigRational` pour les tests (feature `exact`).
+5. Prédicats exacts sur entiers (i64 → i128), derrière le même trait `ExactPredicates`, avec domaines d'entrée (prédicats publics vérifiés, variantes `*_unchecked` pour les entrées déjà validées) ; référence `BigRational` pour les tests (feature `exact`).
 6. Sortie typée `enum Orientation { CounterClockwise, Clockwise, Collinear }`.
 7. Gestion explicite des NaN et des infinis : `Result` ou un état dédié, jamais un signe arbitraire.
 

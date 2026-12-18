@@ -30,6 +30,7 @@ Option 4.
 
 ## Conséquences
 
-- Pour `glam` et `nalgebra`, `let v: glam::Vec3 = mint::Vector3::from(p).into();` fonctionne sans code spécifique, à condition d'activer la feature `mint` de `glam` ou de `nalgebra` dans le crate consommateur. La feature `mint` de `geom-linalg` ne l'active pas pour eux.
+- `geom-linalg` réexporte `mint` (`pub use mint;`) derrière sa feature, et la façade le réexporte sous `geom::mint`. Le crate consommateur n'a donc pas besoin de déclarer `mint` lui-même.
+- Pour `glam` et `nalgebra`, `let v: glam::Vec3 = geom::mint::Vector3::from(p).into();` fonctionne sans code spécifique, à condition d'activer la feature `mint` de `glam` ou de `nalgebra` dans le crate consommateur. La feature `mint` de `geom` ne l'active pas pour eux.
 - Pour `geo-types`, l'appel est explicite (`.to_geo_types()`) : c'est documenté dans le guide de migration.
 - Les tests d'aller-retour (geom → externe → geom) sont obligatoires, pour chaque feature, dans la CI « all features ».
