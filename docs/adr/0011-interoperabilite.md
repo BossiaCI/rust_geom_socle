@@ -2,7 +2,7 @@
 
 > **Summary (EN)** — Conversions to `geo-types`, `nalgebra` and `glam` live in `geom-io`, each behind its own feature. Because of Rust's orphan rule, `geom-io` cannot implement `From` between two foreign types, so it exposes extension traits (`ToGeoTypes`, `FromGeoTypes`, …). `mint`, the ecosystem's interop pivot, is the exception: `geom-linalg` implements real `From`/`Into` with `mint` behind a `mint` feature.
 
-- **Statut** : proposé (2026-12-17), à accepter avant J5
+- **Statut** : accepté (2026-12-18)
 - **Concerne** : `geom-io`, `geom-linalg`, `scripts/check-layers.py`
 
 ## Contexte

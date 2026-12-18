@@ -8,13 +8,13 @@
 | [0002](0002-hierarchie-numerique.md) | Hiérarchie numérique et prédicats exacts | accepté | — |
 | [0003](0003-dimension.md) | Dimension statique et dynamique, transformations | accepté | — |
 | [0004](0004-no-std.md) | `no_std` dès le départ | accepté | — |
-| [0005](0005-coordonnees-sig.md) | Coordonnées SIG (Z et M) | proposé | J5 |
+| [0005](0005-coordonnees-sig.md) | Coordonnées SIG (Z et M) | accepté | — |
 | [0006](0006-tolerances.md) | Gestion des tolérances | accepté | — |
 | [0007](0007-booleens-2d.md) | Opérations booléennes 2D | proposé | J6 |
 | [0008](0008-polymorphisme.md) | Polymorphisme des géométries | accepté | — |
 | [0009](0009-erreurs.md) | Gestion des erreurs | accepté | — |
 | [0010](0010-licences-et-editions.md) | Licences, éditions, titulaire des droits | accepté | — |
-| [0011](0011-interoperabilite.md) | Interopérabilité avec l'écosystème | proposé | J5 |
+| [0011](0011-interoperabilite.md) | Interopérabilité avec l'écosystème | accepté | — |
 | [0012](0012-bornes-generiques.md) | Bornes génériques | accepté | — |
 | [0013](0013-reutilisation-ou-ecriture.md) | Écrire à la main ou réutiliser | accepté | — |
 | [0014](0014-interface-utilisateur.md) | Bibliothèque d'interface utilisateur | proposé | M11 |
