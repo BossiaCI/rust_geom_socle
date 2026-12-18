@@ -38,42 +38,42 @@ fn benches(c: &mut Criterion) {
     group.throughput(Throughput::Elements(COUNT as u64));
     group.bench_function("orient2d", |b| {
         b.iter(|| {
-            for p in black_box(&p2).windows(3) {
+            for p in black_box(&p2).windows(3).take(COUNT) {
                 black_box(orient2d(p[0], p[1], p[2]));
             }
         });
     });
     group.bench_function("orient2d_unchecked", |b| {
         b.iter(|| {
-            for p in black_box(&p2).windows(3) {
+            for p in black_box(&p2).windows(3).take(COUNT) {
                 black_box(f64::orient2d_unchecked(p[0], p[1], p[2]));
             }
         });
     });
     group.bench_function("orient2d_nearly_aligned", |b| {
         b.iter(|| {
-            for p in black_box(&aligned).windows(3) {
+            for p in black_box(&aligned).windows(3).take(COUNT) {
                 black_box(orient2d(p[0], p[1], p[2]));
             }
         });
     });
     group.bench_function("orient3d", |b| {
         b.iter(|| {
-            for p in black_box(&p3).windows(4) {
+            for p in black_box(&p3).windows(4).take(COUNT) {
                 black_box(orient3d(p[0], p[1], p[2], p[3]));
             }
         });
     });
     group.bench_function("incircle", |b| {
         b.iter(|| {
-            for p in black_box(&p2).windows(4) {
+            for p in black_box(&p2).windows(4).take(COUNT) {
                 black_box(incircle(p[0], p[1], p[2], p[3]));
             }
         });
     });
     group.bench_function("incircle_nearly_aligned", |b| {
         b.iter(|| {
-            for p in black_box(&aligned).windows(4) {
+            for p in black_box(&aligned).windows(4).take(COUNT) {
                 black_box(incircle(p[0], p[1], p[2], p[3]));
             }
         });
