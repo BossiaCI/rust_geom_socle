@@ -18,13 +18,14 @@ both values and fails. Exit code 1 on error. Standard library only (Python >= 3.
 """
 import argparse
 import concurrent.futures
+import contextlib
 import hashlib
 import http.client
 import json
 import os
 import re
 import sys
-import time
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -42,6 +43,7 @@ ATTEMPTS = 4
 RETRY_DELAY = 2.0  # seconds, doubled after each failed attempt
 TIMEOUT = 60
 CHUNK = 1 << 20
+STOP = threading.Event()  # Set on Ctrl-C: transfers and retries give up.
 
 
 class DataError(Exception):
@@ -181,7 +183,7 @@ class HttpsRedirects(urllib.request.HTTPRedirectHandler):
 def transfer(url, part, size):
     """Appends to `part` what is missing from it. Raises OSError if the transfer fails."""
     start = part.stat().st_size if part.exists() else 0
-    if size is not None and start == size:
+    if part.exists() and start == size:
         return
     request = urllib.request.Request(url, headers={"User-Agent": "geom-fetch-data"})
     if start:
@@ -193,7 +195,10 @@ def transfer(url, part, size):
             start = 0  # The server ignored the range and sends the whole file.
         with open(part, "ab" if start else "wb") as out:
             received = start
-            for chunk in iter(lambda: response.read(CHUNK), b""):
+            # read1 returns what has arrived: a stop request is seen on slow connections too.
+            for chunk in iter(lambda: response.read1(CHUNK), b""):
+                if STOP.is_set():
+                    raise DataError("interrupted")
                 received += len(chunk)
                 if size is not None and received > size:
                     raise DataError(f"larger than the expected {size} bytes: {url}")
@@ -214,8 +219,8 @@ def download(url, part, size):
             error = e
         except (OSError, http.client.HTTPException) as e:
             error = e
-        if attempt < ATTEMPTS:
-            time.sleep(RETRY_DELAY * 2 ** (attempt - 1))
+        if attempt < ATTEMPTS and STOP.wait(RETRY_DELAY * 2 ** (attempt - 1)):
+            raise DataError("interrupted")
     raise DataError(f"{url}: {error} ({ATTEMPTS} attempts; run again to resume)")
 
 
@@ -238,6 +243,29 @@ def fetch_file(target, entry):
         raise DataError(f"unexpected content, file rejected. Received:\n{found}")
     os.replace(part, target)
     return True
+
+
+@contextlib.contextmanager
+def cache_lock(folder):
+    """Keeps a second process from writing to the same partial files.
+
+    The operating system releases the lock when the process ends, even after a crash.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / ".lock", "a+b") as lock:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise DataError(f"another fetch-data is already downloading to {folder}") from None
+        yield
 
 
 # --- Commands ----------------------------------------------------------------------------
@@ -283,16 +311,23 @@ def fetch(datasets):
         done = 0
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
             jobs = {pool.submit(fetch_file, CACHE / name / e["path"], e): e for e in data["file"]}
-            for job in concurrent.futures.as_completed(jobs):
-                path = jobs[job]["path"]
-                try:
-                    if job.result():
-                        done += 1
-                        if len(jobs) <= 20:
-                            print(f"  downloaded {path}", flush=True)
-                except (DataError, OSError) as e:
-                    errors += 1
-                    print(f"  ERROR {path}: {e}", file=sys.stderr, flush=True)
+            try:
+                for job in concurrent.futures.as_completed(jobs):
+                    path = jobs[job]["path"]
+                    try:
+                        if job.result():
+                            done += 1
+                            if len(jobs) <= 20:
+                                print(f"  downloaded {path}", flush=True)
+                    except (DataError, OSError) as e:
+                        errors += 1
+                        print(f"  ERROR {path}: {e}", file=sys.stderr, flush=True)
+            except KeyboardInterrupt:
+                # Leaving the pool waits for its jobs: make them end now.
+                STOP.set()
+                for job in jobs:
+                    job.cancel()
+                raise
         print(f"  {done} downloaded, license: {data['license']}")
     return errors
 
@@ -332,7 +367,8 @@ def main(argv=None):
         if args.check:
             return 1 if check(selected) else 0
         if args.all or args.names or args.group:
-            return 1 if fetch(selected) else 0
+            with cache_lock(CACHE):
+                return 1 if fetch(selected) else 0
         list_datasets(datasets)
         return 0
     except DataError as e:

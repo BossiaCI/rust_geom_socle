@@ -32,7 +32,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Location", "ftp://127.0.0.1/file")
             self.end_headers()
             return
-        if self.path not in ("/file", "/norange", "/cut"):
+        if self.path not in ("/file", "/norange", "/cut", "/empty"):
             self.send_error(404)
             return
         if header and self.path != "/norange":
@@ -41,7 +41,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {start}-{len(CONTENT) - 1}/{len(CONTENT)}")
         else:
             self.send_response(200)
-        body = CONTENT[start:]
+        body = b"" if self.path == "/empty" else CONTENT[start:]
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body[: len(CONTENT) // 2] if self.path == "/cut" else body)
@@ -64,6 +64,7 @@ class Download(unittest.TestCase):
         self.addCleanup(setattr, fd, "SCHEMES", schemes)
         fd.SCHEMES = ("http",)
         fd.RETRY_DELAY = 0
+        self.addCleanup(fd.STOP.clear)
         Handler.ranges = []
 
     def entry(self, path="/file", **changes):
@@ -124,6 +125,26 @@ class Download(unittest.TestCase):
         digest = entry.pop("sha256")
         del entry["size"]
         self.assert_rejected(entry, digest)
+
+    def test_accepts_an_empty_file(self):
+        empty = self.entry("/empty", size=0, sha256=hashlib.sha256(b"").hexdigest())
+        self.assertTrue(fd.fetch_file(self.target, empty))
+        self.assertEqual(self.target.read_bytes(), b"")
+
+    def test_stops_on_request_and_keeps_the_partial_file(self):
+        self.write_part(CONTENT[:1000])
+        fd.STOP.set()
+        self.assert_rejected(self.entry(), "interrupted")
+        self.assertEqual(self.part.read_bytes(), CONTENT[:1000])
+
+    def test_refuses_a_second_process(self):
+        folder = self.target.parent
+        with fd.cache_lock(folder):
+            with self.assertRaisesRegex(fd.DataError, "already downloading"):
+                with fd.cache_lock(folder):
+                    pass
+        with fd.cache_lock(folder):  # Released.
+            pass
 
     def test_does_not_retry_a_missing_file(self):
         self.assert_rejected(self.entry("/missing"), "HTTP 404")
