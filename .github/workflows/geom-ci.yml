@@ -89,6 +89,12 @@ jobs:
         run: cargo nextest run --workspace --all-features
       - name: Doctests
         run: cargo test --workspace --doc --all-features
+      # Exit criterion of milestone J1, on a target without FMA.
+      - name: Exact predicates, 10 million cases each
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo test --release -p geom-num --test predicates is_exact
+        env:
+          GEOM_PREDICATE_CASES: 10000000
 
   no-std:
     name: no_std (thumbv7em) and Wasm
@@ -159,6 +165,13 @@ jobs:
         with:
           tool: cargo-llvm-cov,cargo-nextest
       - run: cargo llvm-cov nextest --workspace --all-features --lcov --output-path lcov.info
+      - name: Every line of the predicates is covered
+        run: |
+          awk -F'[:,]' '
+            /^SF:/ { file = $2; ours = file ~ /geom-num\/src\/predicates\//; files += ours }
+            ours && /^DA:/ && $3 == 0 { print "not covered: " file ":" $2; missed = 1 }
+            END { if (!files) print "no coverage data for the predicates"; exit missed || !files }
+          ' lcov.info
       - uses: actions/upload-artifact@v7
         with:
           name: geom-lcov

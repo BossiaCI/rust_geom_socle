@@ -2,7 +2,7 @@
 
 > **Summary (EN)** — One `#[non_exhaustive]` error enum per kernel crate, with hand-written `Display` and `core::error::Error` impls (no `thiserror` in the kernel, to keep its dependency list minimal). No panics in the public API: fallible operations return `Result` or `Option`; internal invariants use `debug_assert!`. Applications may use `thiserror` and `anyhow`.
 
-- **Statut** : proposé (2026-12-17), à accepter avant J1
+- **Statut** : accepté (2026-12-18)
 - **Concerne** : tous les crates de `geom/` ; les applications pour la partie qui les concerne
 
 ## Contexte
