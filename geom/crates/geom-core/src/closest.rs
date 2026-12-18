@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Closest points and distances.
 
+use alloc::vec::Vec;
+
 use geom_linalg::{Point, Point2};
 use geom_num::{Float, GeomFloat};
 
 use crate::{
-    Aabb, Arc, Circle, Contains, Ellipse, Geometry, GeometryCollection, Line, LineString,
-    LinearRing, MultiLineString, MultiPoint, MultiPolygon, Polygon, Ray, Rectangle, Segment,
-    Triangle,
+    Aabb, Arc, BoundingBox, Circle, Contains, Ellipse, Geometry, GeometryCollection, Line,
+    LineString, LinearRing, MultiLineString, MultiPoint, MultiPolygon, Polygon, Ray, Rectangle,
+    Segment, Triangle,
 };
 
 /// Closest point of a shape to a given point, and distance between them.
@@ -16,7 +18,8 @@ use crate::{
 pub trait ClosestPoint<T: Float, const N: usize> {
     /// Closest point of the shape. If several are as close, one of them.
     ///
-    /// `None` if the shape is empty, or where [`Contains::locate`] returns `None`.
+    /// `None` if the shape is empty, if a coordinate is infinite or NaN, or where
+    /// [`Contains::locate`] returns `None`.
     #[must_use]
     fn closest_point(&self, p: Point<T, N>) -> Option<Point<T, N>>;
 
@@ -28,21 +31,32 @@ pub trait ClosestPoint<T: Float, const N: usize> {
     }
 }
 
-/// Closest of several points to `p`.
+/// `p` if its coordinates are finite.
+fn finite<T: Float, const N: usize>(p: Point<T, N>) -> Option<Point<T, N>> {
+    p.is_finite().then_some(p)
+}
+
+/// Closest of several points to `p`, or `None` if one of them is not finite.
 fn closest_of<T: Float, const N: usize>(
     p: Point<T, N>,
     points: impl IntoIterator<Item = Point<T, N>>,
 ) -> Option<Point<T, N>> {
-    let candidates = points.into_iter().map(|q| (q, q.distance(p)));
-    candidates
-        .reduce(|best, q| if q.1 < best.1 { q } else { best })
-        .map(|(q, _)| q)
+    finite(p)?;
+    let mut best: Option<(Point<T, N>, T)> = None;
+    for q in points {
+        let distance = finite(q)?.distance(p);
+        if best.is_none_or(|(_, smallest)| distance < smallest) {
+            best = Some((q, distance));
+        }
+    }
+    best.map(|(q, _)| q)
 }
 
 fn closest_on_path<T: Float, const N: usize>(
     points: &[Point<T, N>],
     p: Point<T, N>,
 ) -> Option<Point<T, N>> {
+    points.iter().try_for_each(|q| finite(*q).map(|_| ()))?;
     closest_of(
         p,
         crate::geometry::segments(points).map(|s| closest_on_segment(&s, p)),
@@ -50,38 +64,47 @@ fn closest_on_path<T: Float, const N: usize>(
 }
 
 fn closest_on_segment<T: Float, const N: usize>(s: &Segment<T, N>, p: Point<T, N>) -> Point<T, N> {
-    let direction = s.to_vector();
-    let t = direction.dot(p - s.start) / direction.norm_squared();
+    let (direction, v) = (s.to_vector(), p - s.start);
+    let squared = direction.norm_squared();
+    let t = if squared.is_finite() && squared * T::EPSILON >= T::MIN_POSITIVE {
+        direction.dot(v) / squared
+    } else {
+        // The square overflows or loses digits.
+        match direction.normalize() {
+            Some(unit) => unit.dot(v) / direction.norm(),
+            None => T::zero(), // Equal ends.
+        }
+    };
     if t >= T::one() {
         s.end
     } else if t > T::zero() {
         s.start.lerp(s.end, t)
     } else {
-        s.start // Also if the ends are equal: t is NaN.
+        s.start
     }
 }
 
 impl<T: Float, const N: usize> ClosestPoint<T, N> for Point<T, N> {
-    fn closest_point(&self, _: Self) -> Option<Self> {
-        Some(*self)
+    fn closest_point(&self, p: Self) -> Option<Self> {
+        closest_of(p, [*self])
     }
 }
 
 impl<T: Float, const N: usize> ClosestPoint<T, N> for Segment<T, N> {
     fn closest_point(&self, p: Point<T, N>) -> Option<Point<T, N>> {
-        Some(closest_on_segment(self, p))
+        closest_on_path(&[self.start, self.end], p)
     }
 }
 
 impl<T: Float, const N: usize> ClosestPoint<T, N> for Line<T, N> {
     fn closest_point(&self, p: Point<T, N>) -> Option<Point<T, N>> {
-        Some(self.at(self.direction.dot(p - self.origin)))
+        finite(self.at(self.direction.dot(finite(p)? - self.origin)))
     }
 }
 
 impl<T: Float, const N: usize> ClosestPoint<T, N> for Ray<T, N> {
     fn closest_point(&self, p: Point<T, N>) -> Option<Point<T, N>> {
-        Some(self.at(self.direction.dot(p - self.origin).max(T::zero())))
+        finite(self.at(self.direction.dot(finite(p)? - self.origin).max(T::zero())))
     }
 }
 
@@ -100,6 +123,7 @@ impl<T: Float, const N: usize> ClosestPoint<T, N> for LinearRing<T, N> {
 
 impl<T: Float, const N: usize> ClosestPoint<T, N> for Aabb<T, N> {
     fn closest_point(&self, p: Point<T, N>) -> Option<Point<T, N>> {
+        finite(p)?;
         let clamp = |i: usize| p[i].max(self.min()[i]).min(self.max()[i]);
         Some(Point::new(core::array::from_fn(clamp)))
     }
@@ -129,7 +153,7 @@ impl<T: GeomFloat> ClosestPoint<T, 2> for Polygon<T> {
 
 impl<T: Float> ClosestPoint<T, 2> for Rectangle<T> {
     fn closest_point(&self, p: Point2<T>) -> Option<Point2<T>> {
-        let (local, shape) = (self.to_local(p), self.local_box());
+        let (local, shape) = (self.to_local(finite(p)?), self.local_box());
         if shape.covers(&local) {
             return Some(p);
         }
@@ -139,7 +163,7 @@ impl<T: Float> ClosestPoint<T, 2> for Rectangle<T> {
 
 impl<T: Float> ClosestPoint<T, 2> for Circle<T> {
     fn closest_point(&self, p: Point2<T>) -> Option<Point2<T>> {
-        let v = p - self.center();
+        let v = finite(p)? - self.center();
         if v.norm() <= self.radius() {
             return Some(p);
         }
@@ -149,7 +173,7 @@ impl<T: Float> ClosestPoint<T, 2> for Circle<T> {
 
 impl<T: Float> ClosestPoint<T, 2> for Arc<T> {
     fn closest_point(&self, p: Point2<T>) -> Option<Point2<T>> {
-        let v = p - self.center();
+        let v = finite(p)? - self.center();
         let ends = [self.at(T::zero()), self.at(T::one())];
         // At the center, all points of the arc are as close.
         match v.normalize() {
@@ -170,11 +194,13 @@ impl<T: Float> ClosestPoint<T, 2> for Ellipse<T> {
         }
         // By symmetry, in the first quadrant.
         let local = self.to_local(p);
-        let axes = self.semi_axes();
         if !local.is_finite() {
             return None;
         }
-        let y = local.map(geom_num::Real::abs);
+        let y = local.to_vector().map(geom_num::Real::abs);
+        // In a unit where the squares below do not overflow.
+        let scale = y.max_norm().max(self.semi_axes().max_norm());
+        let (y, axes) = (y / scale, self.semi_axes() / scale);
         // The closest point is x = a² y / (t + a²), for the t ≥ 0 that puts it on the ellipse.
         let at = |t: T| {
             let coordinate = |i: usize| {
@@ -212,7 +238,7 @@ impl<T: Float> ClosestPoint<T, 2> for Ellipse<T> {
                 high = middle
             }
         }
-        let x = at(high);
+        let x = at(high).map(|x| x * scale);
         let signed = |i: usize| if local[i] < T::zero() { -x[i] } else { x[i] };
         Some(self.to_world(Point2::new([signed(0), signed(1)])))
     }
@@ -222,7 +248,15 @@ macro_rules! impl_for_collections {
     ($($type:ident)*) => {$(
         impl<T: GeomFloat> ClosestPoint<T, 2> for $type<T> {
             fn closest_point(&self, p: Point2<T>) -> Option<Point2<T>> {
-                closest_of(p, self.0.iter().filter_map(|g| g.closest_point(p)))
+                let mut closest = Vec::new();
+                for g in &self.0 {
+                    match g.closest_point(p) {
+                        Some(q) => closest.push(q),
+                        None if g.bounding_box().is_none() => {} // Empty.
+                        None => return None,
+                    }
+                }
+                closest_of(p, closest)
             }
         }
     )*};

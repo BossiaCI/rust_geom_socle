@@ -535,7 +535,7 @@ impl<T: Float> BoundingBox<T, 2> for Arc<T> {
 
 /// Center of mass.
 pub trait Centroid<T, const N: usize> {
-    /// Center of mass, or `None` if there are no points.
+    /// Center of mass, or `None` if there are no points or if a coordinate is infinite or NaN.
     ///
     /// As in OGC, only the parts of highest dimension count: surfaces if there are any,
     /// otherwise lines, otherwise points. A surface without area counts as its outline, a
@@ -544,7 +544,7 @@ pub trait Centroid<T, const N: usize> {
     fn centroid(&self) -> Option<Point<T, N>>;
 }
 
-/// Sum of positions, relative to `origin`, weighted by area, length or number.
+/// Sum of positions, in the frame of [`Centering`], weighted by area, length or number.
 #[derive(Clone, Copy)]
 struct Moment<T, const N: usize> {
     weight: T,
@@ -566,32 +566,43 @@ impl<T: Float, const N: usize> Moment<T, N> {
 }
 
 /// One moment per dimension.
+///
+/// Positions are relative to the center of the shape and at most 1 in magnitude, to lose no
+/// digits far from (0, 0) and not to overflow.
 struct Centering<T, const N: usize> {
     origin: Point<T, N>,
+    scale: T,
     surfaces: Moment<T, N>,
     lines: Moment<T, N>,
     points: Moment<T, N>,
 }
 
 impl<T: Float, const N: usize> Centering<T, N> {
-    fn new(origin: Point<T, N>) -> Self {
-        let zero = Moment::zero();
+    fn new(around: &Aabb<T, N>) -> Self {
+        let (origin, zero) = (around.center(), Moment::zero());
+        let half = (around.max() - origin).max_norm();
+        let scale = if half > T::zero() { half } else { T::one() };
         Self {
             origin,
+            scale,
             surfaces: zero,
             lines: zero,
             points: zero,
         }
     }
 
+    fn local(&self, p: Point<T, N>) -> Point<T, N> {
+        Point::origin() + (p - self.origin) / self.scale
+    }
+
     fn point(&mut self, p: Point<T, N>) {
-        self.points.add(T::one(), p - self.origin);
+        self.points.add(T::one(), self.local(p).to_vector());
     }
 
     fn path(&mut self, points: &[Point<T, N>]) {
         for w in points.windows(2) {
-            self.lines
-                .add(w[0].distance(w[1]), w[0].midpoint(w[1]) - self.origin);
+            let (a, b) = (self.local(w[0]), self.local(w[1]));
+            self.lines.add(a.distance(b), a.midpoint(b).to_vector());
         }
         // Only used if all lengths are zero.
         points.iter().for_each(|p| self.point(*p));
@@ -601,7 +612,8 @@ impl<T: Float, const N: usize> Centering<T, N> {
         [self.surfaces, self.lines, self.points]
             .into_iter()
             .find(|m| m.weight > T::zero())
-            .map(|m| self.origin + m.sum / m.weight)
+            .map(|m| self.origin + m.sum / m.weight * self.scale)
+            .filter(|p| p.is_finite())
     }
 }
 
@@ -612,11 +624,11 @@ impl<T: Float> Centering<T, 2> {
         for (i, ring) in polygon.rings().iter().enumerate() {
             let points = ring.points();
             self.path(points);
-            let origin = points[0];
+            let origin = self.local(points[0]);
             // Triangles from the first point of the ring. Their weight is twice their area.
             let (mut moment, mut size, mut count) = (Moment::zero(), T::zero(), T::zero());
             for w in points.windows(2) {
-                let (u, v) = (w[0] - origin, w[1] - origin);
+                let (u, v) = (self.local(w[0]) - origin, self.local(w[1]) - origin);
                 moment.add(u.perp_dot(v), (u + v) / T::from_f64(3.0));
                 size = size + (u.x() * v.y()).abs() + (u.y() * v.x()).abs();
                 count = count + T::one();
@@ -629,7 +641,7 @@ impl<T: Float> Centering<T, 2> {
                 T::one()
             };
             total.weight = total.weight + moment.weight * sign;
-            total.sum += (moment.sum + (origin - self.origin) * moment.weight) * sign;
+            total.sum += (moment.sum + origin.to_vector() * moment.weight) * sign;
         }
         // Below the noise, the area is zero up to rounding, and the center meaningless.
         if total.weight > noise {
@@ -651,12 +663,12 @@ impl<T: Float> Centering<T, 2> {
     }
 }
 
-/// Runs `add` from an origin close to the shape, to lose no digits far from (0, 0).
+/// Runs `add` in the frame of the shape.
 fn centroid_of<T: Float, const N: usize>(
     shape: &impl BoundingBox<T, N>,
     add: impl FnOnce(&mut Centering<T, N>),
 ) -> Option<Point<T, N>> {
-    let mut centering = Centering::new(shape.bounding_box()?.center());
+    let mut centering = Centering::new(&shape.bounding_box()?);
     add(&mut centering);
     centering.finish()
 }

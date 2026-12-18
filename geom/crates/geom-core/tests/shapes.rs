@@ -380,3 +380,59 @@ fn arcs() {
         pt(3.0, 3.0)
     ));
 }
+
+#[test]
+fn results_do_not_depend_on_the_unit() {
+    for k in [1e-300, 1e-170, 1e150, 1e200, 1e300] {
+        let at = |x: f64, y: f64| pt(x * k, y * k);
+        let near = |a: Option<Point2<f64>>, b: Point2<f64>| {
+            a.is_some_and(|a| (a - b).max_norm() <= 1e-12 * k)
+        };
+        let segment = Segment::new(at(0.0, 0.0), at(4.0, 0.0));
+        assert!(
+            near(segment.closest_point(at(1.0, 1.0)), at(1.0, 0.0)),
+            "{k:e}"
+        );
+        let axis = Vector::new([1.0, 0.0]).normalize().unwrap();
+        let ellipse = Ellipse::new(at(0.0, 0.0), axis, 5.0 * k, 3.0 * k).unwrap();
+        assert!(
+            near(ellipse.closest_point(at(9.0, 0.0)), at(5.0, 0.0)),
+            "{k:e}"
+        );
+        let triangle = Triangle::new(at(0.0, 0.0), at(3.0, 0.0), at(0.0, 3.0));
+        assert!(
+            near(Polygon::from(triangle).centroid(), at(1.0, 1.0)),
+            "{k:e}"
+        );
+    }
+}
+
+#[test]
+fn points_that_are_not_finite_have_no_closest_point() {
+    fn check(shape: &impl ClosestPoint<f64, 2>) {
+        for bad in [pt(f64::NAN, 0.0), pt(0.0, f64::INFINITY)] {
+            assert_eq!(shape.closest_point(bad), None);
+            assert_eq!(shape.distance(bad), None);
+        }
+    }
+    let (a, b) = (pt(0.0, 0.0), pt(4.0, 2.0));
+    let axis = Vector::new([1.0, 1.0]).normalize().unwrap();
+    check(&a);
+    check(&Segment::new(a, b));
+    check(&Line::through(a, b).unwrap());
+    check(&Ray::through(a, b).unwrap());
+    check(&Aabb::from_corners(a, b));
+    check(&Rectangle::new(a, axis, 1.0, 1.0).unwrap());
+    check(&Circle::new(a, 1.0).unwrap());
+    check(&Ellipse::new(a, axis, 2.0, 1.0).unwrap());
+    check(&Arc::new(a, 1.0, 0.0, 1.0).unwrap());
+    check(&square_with_hole());
+
+    let invalid = line([[0.0, 0.0], [f64::NAN, 1.0], [5.0, 5.0]]);
+    assert_eq!(invalid.closest_point(a), None);
+    assert_eq!(invalid.centroid(), None);
+    assert_eq!(
+        MultiPoint(vec![pt(f64::NAN, 0.0), b]).closest_point(a),
+        None
+    );
+}
