@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Writing then reading WKB and GeoJSON gives back the same thing (ADR-005).
+//! Writing then reading, or converting and back, gives the same thing (ADR-005, ADR-011).
 
+use geom_core::Geometry;
 use geom_geo::GeoGeometry;
+use geom_io::geo_types::{FromGeoTypes, ToGeoTypes};
 use geom_io::{Feature, Value, geojson, wkb};
-use geom_testkit::geo_geometry;
+use geom_testkit::{geo_geometry, geometry};
 use proptest::collection::vec;
 use proptest::prelude::*;
 
@@ -89,5 +91,12 @@ proptest! {
             prop_assert_eq!(a.geometry.as_ref().map(bits), b.geometry.as_ref().map(bits));
             prop_assert_eq!((&a.id, &a.properties), (&b.id, &b.properties));
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn geo_types_round_trip(geometry in geometry()) {
+        prop_assert_eq!(Geometry::from_geo_types(geometry.to_geo_types())?, geometry);
     }
 }

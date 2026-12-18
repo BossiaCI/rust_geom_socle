@@ -11,14 +11,21 @@ categories.workspace = true
 
 [features]
 default = ["std"]
-std = ["geom-core/std", "geom-topo/std", "geom-index/std", "geom-algo/std", "geom-curves/std", "geom-geo/std"]
-libm = ["geom-core/libm", "geom-topo/libm", "geom-index/libm", "geom-algo/libm", "geom-curves/libm", "geom-geo/libm"]
+std = ["geom-core/std", "geom-topo/std", "geom-index/std", "geom-algo/std", "geom-curves/std", "geom-geo/std", "geo-types?/std", "glam?/std", "nalgebra?/std"]
+libm = ["geom-core/libm", "geom-topo/libm", "geom-index/libm", "geom-algo/libm", "geom-curves/libm", "geom-geo/libm", "glam?/libm", "nalgebra?/libm"]
 # One feature per format.
 wkt = []
 wkb = []
 geojson = ["dep:serde", "dep:serde_json"]
+# One feature per crate to convert from and to (ADR-011).
+geo-types = ["dep:geo-types"]
+glam = ["dep:glam"]
+nalgebra = ["dep:nalgebra"]
 
 [dependencies]
+geo-types = { workspace = true, optional = true }
+glam = { workspace = true, optional = true }
+nalgebra = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 geom-core = { workspace = true }

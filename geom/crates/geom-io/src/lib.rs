@@ -5,6 +5,9 @@
 //!
 //! Each format has its own feature. Available: `wkt`, `wkb`, `geojson`.
 //!
+//! The features `geo-types`, `glam` and `nalgebra` add conversions from and to the types of
+//! these crates (ADR-011).
+//!
 //! This crate is `no_std`; the `std` feature (default) enables the standard library,
 //! the `libm` feature provides math functions without `std` (ADR-004).
 #![no_std]
@@ -16,9 +19,20 @@ extern crate alloc;
 
 mod error;
 mod feature;
+#[cfg(feature = "geo-types")]
+pub mod geo_types;
 #[cfg(feature = "geojson")]
 pub mod geojson;
-#[cfg(any(feature = "geojson", feature = "wkb", feature = "wkt"))]
+#[cfg(feature = "glam")]
+pub mod glam;
+#[cfg(feature = "nalgebra")]
+pub mod nalgebra;
+#[cfg(any(
+    feature = "geo-types",
+    feature = "geojson",
+    feature = "wkb",
+    feature = "wkt"
+))]
 mod polygon;
 #[cfg(feature = "wkb")]
 pub mod wkb;
