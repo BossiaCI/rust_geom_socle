@@ -18,6 +18,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `geom-core`: traits `Area`, `SignedArea`, `Length`, `Perimeter`, `Centroid`, `BoundingBox`, `Contains` (exact for shapes defined by points) and `ClosestPoint`.
 - `geom-io`: WKT reader and writer in 2D, behind the `wkt` feature.
 - `geom`: `prelude` with the common types and traits.
+- `geom-algo`: `segment_intersection`, `convex_hull`, `triangulate` (polygons with holes), `Simplify` (Douglas–Peucker and Visvalingam–Whyatt), `ClipByRect`, `Validate` (OGC validity), `hausdorff_distance` and `frechet_distance`.
+- `geom-core`: `IndexedMesh`.
 - Development crates: SVG export with examples (`geom-viz`), `proptest` generators of valid polygons (`geom-testkit`).
 - Layered workspace: `geom-num`, `geom-linalg`, `geom-core`, `geom-topo`, `geom-index`, `geom-algo`, `geom-curves`, `geom-geo`, `geom-io`, `geom` facade; development crates `geom-viz` and `geom-testkit`.
 - `no_std` in every kernel crate, with `std` (default) and `libm` features.

@@ -181,12 +181,34 @@ impl<'a> Reader<'a> {
         self.build_from_points(LineString::new)
     }
 
+    /// Empty rings are skipped, except an empty outer ring around holes.
     fn polygon<T: Real + FromStr>(&mut self) -> Result<Polygon<T>, Error> {
-        let mut rings = self
-            .list(|r| r.build_from_points(LinearRing::new))?
-            .into_iter();
-        let exterior = rings.next();
-        Ok(exterior.map_or_else(Polygon::empty, |ring| Polygon::new(ring, rings.collect())))
+        self.skip_spaces();
+        let position = self.position;
+        let rings = self.list(|r| {
+            let start = r.position;
+            if r.accept_empty() {
+                return Ok(None);
+            }
+            r.position = start;
+            r.build_from_points(LinearRing::new).map(Some)
+        })?;
+        let is_hollow = rings.first().is_some_and(Option::is_none);
+        let mut rings = rings.into_iter().flatten();
+        match rings.next() {
+            None => Ok(Polygon::empty()),
+            Some(_) if is_hollow => {
+                let error = geom_core::Error::TooFewPoints {
+                    required: 4,
+                    actual: 0,
+                };
+                Err(Error::Wkt {
+                    position,
+                    problem: WktProblem::InvalidGeometry(error),
+                })
+            }
+            Some(exterior) => Ok(Polygon::new(exterior, rings.collect())),
+        }
     }
 
     fn geometry<T: Real + FromStr>(&mut self, depth: usize) -> Result<Geometry<T>, Error> {

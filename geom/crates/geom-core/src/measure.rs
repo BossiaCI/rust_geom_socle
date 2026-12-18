@@ -151,7 +151,7 @@ macro_rules! impl_area_coord_for_integers {
 impl_area_coord_for_integers!(i32 i64);
 
 /// Zero of an associated type, for which `T::Area::zero()` is not found.
-fn zero<T: Scalar>() -> T {
+pub(crate) fn zero<T: Scalar>() -> T {
     T::zero()
 }
 

@@ -10,6 +10,10 @@ publish = false
 geom-core = { workspace = true, features = ["std"] }
 geom-io = { workspace = true, features = ["std", "wkt"] }
 proptest = { workspace = true }
+roxmltree = { workspace = true }
+
+[dev-dependencies]
+geom-algo = { workspace = true, features = ["std"] }
 
 [lints]
 workspace = true
