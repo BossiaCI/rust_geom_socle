@@ -41,7 +41,9 @@ Option 3.
 - `Transform::apply_point` renvoie `Option<Point>` : une transformation projective envoie certains points à l'infini. Appelée directement, `Affine::apply_point` renvoie un `Point`.
 - `(f * g)` applique `g` en premier, pour les transformations comme pour les quaternions.
 - `Affine::apply_normal` transforme une normale par l'inverse transposée : `apply_vector` l'inclinerait si l'échelle n'est pas uniforme.
-- `Matrix::inverse` renvoie `None` si la matrice est singulière aux arrondis près. Le critère est le conditionnement de Skeel, qui ne change pas avec l'unité de chaque ligne. `Lu::solve` ne détecte que les pivots exactement nuls.
+- `Matrix::inverse` renvoie `None` si la matrice est singulière aux arrondis près. Le critère est le conditionnement de Skeel, qui ne change pas avec l'unité de chaque ligne. `Lu::solve` ne détecte que les pivots exactement nuls et les débordements.
+- `Qr::solve_least_squares` renvoie `None` si les colonnes sont dépendantes aux arrondis près, quelle que soit l'unité de chaque colonne.
+- `UnitQuaternion::from_axis_angle` renvoie `None` pour un angle infini ou NaN : un `UnitQuaternion` est toujours de longueur 1.
 - L'`assert!` sur M est évalué à la génération du code : `cargo build` et `cargo test` refusent un M faux, mais pas `cargo check`.
 
 **Exactitude.** Sur 10⁵ cas par propriété et par dimension (2, 3, 4 et 6), avec un conditionnement inférieur à 10⁶, en `f64` :

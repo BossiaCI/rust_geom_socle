@@ -3,7 +3,7 @@
 
 use core::ops::{Add, Mul, Neg, Sub};
 
-use geom_num::{Float, Scalar};
+use geom_num::{Float, Real, Scalar};
 
 use crate::{Matrix3, UnitVector3, Vector3, Vector4};
 
@@ -140,14 +140,18 @@ impl<T: Scalar> UnitQuaternion<T> {
     pub fn inverse(self) -> Self {
         Self(self.0.conjugate())
     }
+}
 
+impl<T: Real> UnitQuaternion<T> {
     /// Rotates a vector.
     #[must_use]
     pub fn rotate(self, v: Vector3<T>) -> Vector3<T> {
+        // v + 2 w (a × v) + 2 a × (a × v), doubled last: if the result does not overflow, the
+        // terms do not either.
         let axis = self.0.vector();
         let t = axis.cross(v);
-        let t = t + t;
-        v + t * self.0.w + axis.cross(t)
+        let half = v / (T::one() + T::one()) + t * self.0.w + axis.cross(t);
+        half + half
     }
 
     /// Matrix of the rotation.
@@ -163,12 +167,16 @@ impl<T: Scalar> UnitQuaternion<T> {
 }
 
 impl<T: Float> UnitQuaternion<T> {
-    /// Rotation around an axis, counterclockwise when the axis points to the viewer.
+    /// Rotation around an axis, counterclockwise when the axis points to the viewer. `None`
+    /// if the angle is infinite or NaN.
     #[must_use]
-    pub fn from_axis_angle(axis: UnitVector3<T>, angle: T) -> Self {
+    pub fn from_axis_angle(axis: UnitVector3<T>, angle: T) -> Option<Self> {
+        if !angle.is_finite() {
+            return None;
+        }
         let (sin, cos) = (angle / T::from_f64(2.0)).sin_cos();
         let [x, y, z] = (axis * sin).to_array();
-        Self(Quaternion::new(cos, x, y, z))
+        Some(Self(Quaternion::new(cos, x, y, z)))
     }
 
     /// Axis, and angle between 0 and π. `None` for the identity, which has no axis.

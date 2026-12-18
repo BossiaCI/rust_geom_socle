@@ -111,6 +111,13 @@ impl<T: Real, const N: usize> Point<T, N> {
     /// Values outside [0, 1] extrapolate.
     #[must_use]
     pub fn lerp(self, other: Self, t: T) -> Self {
+        // From the closest end, so that large equal coordinates do not overflow.
+        if t < T::zero() {
+            return self + (other - self) * t;
+        }
+        if t > T::one() {
+            return other + (other - self) * (t - T::one());
+        }
         let s = T::one() - t;
         Self::new(array::from_fn(|i| self[i] * s + other[i] * t))
     }

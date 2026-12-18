@@ -365,7 +365,7 @@ fn rotations() {
         references.add(((p * q).rotate(v) - Vector::new(expected.into())).norm());
 
         let (axis, angle) = (rng.axis(), PI * rng.unit().abs());
-        let turn = UnitQuaternion::from_axis_angle(axis, angle);
+        let turn = UnitQuaternion::from_axis_angle(axis, angle).unwrap();
         let expected = nalgebra::UnitQuaternion::from_axis_angle(
             &nalgebra::Unit::new_unchecked(axis.into_vector().to_array().into()),
             angle,
@@ -389,7 +389,7 @@ fn slerp_has_constant_speed() {
         // All sizes of angles, down to nearly equal rotations.
         let angle = 3.0 * 10_f64.powf(10.0 * rng.unit() - 10.0);
         let (axis, t) = (rng.axis(), rng.unit().abs());
-        let turn = |angle| UnitQuaternion::from_axis_angle(axis, angle) * start;
+        let turn = |angle| UnitQuaternion::from_axis_angle(axis, angle).unwrap() * start;
         let middle = start.slerp(turn(angle), t);
         references.add(rotation_distance(middle, turn(t * angle)));
         // The other sign is the same rotation.
