@@ -2,7 +2,7 @@
 
 > **Summary (EN)** — No trait bounds on `struct`/`enum` definitions, only on `impl` blocks and functions. Frequent bound combinations get a named "alias" trait with a blanket impl (stable replacement for trait aliases). Compile times are measured with `cargo build --timings` at each milestone.
 
-- **Statut** : proposé (2026-12-17), à accepter avant J1
+- **Statut** : accepté (2026-12-18)
 - **Concerne** : tout le noyau
 
 ## Contexte

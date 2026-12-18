@@ -17,5 +17,16 @@ libm = ["num-traits/libm"]
 [dependencies]
 num-traits = { workspace = true }
 
+# Not shipped: exact reference, differential testing, properties, benchmarks.
+[dev-dependencies]
+criterion = { workspace = true }
+num-bigint = { workspace = true }
+proptest = { workspace = true }
+robust = { workspace = true }
+
+[[bench]]
+name = "predicates"
+harness = false
+
 [lints]
 workspace = true

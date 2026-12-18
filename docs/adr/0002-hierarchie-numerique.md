@@ -2,7 +2,7 @@
 
 > **Summary (EN)** — Three-level trait hierarchy of `Copy` types: `Scalar` (ring) ⊂ `Real` (field, `abs`) ⊂ `Float` (`sqrt`, trigonometry, `epsilon`), for `i32`, `i64`, `f32` and `f64`. Geometric predicates are exact through a separate `ExactPredicates` trait, each on a documented input domain. Public predicates are checked: they return `None` outside the domain (NaN, infinities, extreme exponent ranges), never an arbitrary sign; `*_unchecked` variants serve algorithms that validated their inputs once: Shewchuk adaptive arithmetic for `f64` (no underflow or overflow), exact promotion to `f64` for `f32`, `i128` arithmetic for integers. Arbitrary-precision rationals (`BigRational`, not `Copy`) are not scalars: behind the `exact` feature they only back exact computations internally.
 
-- **Statut** : proposé (2026-12-17), à accepter avant J1
+- **Statut** : accepté (2026-12-18)
 - **Concerne** : `geom-num`, puis tous les crates du noyau
 
 ## Contexte
@@ -57,3 +57,37 @@ Par type :
   - comparaison avec un calcul en `BigRational` ;
   - cas aux limites du domaine (dénormaux, très grandes valeurs, NaN) : `None` pour les prédicats vérifiés ;
   - benchmark `criterion` d'`orient2d`, avec la machine de référence notée dans cet ADR.
+
+## Résultats de J1 (2026-12-18)
+
+Valeurs que la décision laissait à calculer ou à mesurer en J1.
+
+**Domaines.** Une coordonnée est valide si elle est nulle ou si sa magnitude est dans l'intervalle :
+
+| Type | `orient2d` | `orient3d` | `incircle` |
+|---|---|---|---|
+| `f64` | 2⁻⁴⁸⁵ à 2⁵¹⁰ | 2⁻³⁰⁶ à 2³³⁹ | 2⁻²¹⁶ à 2²⁵³ |
+| `f32` | toute valeur finie | toute valeur finie | toute valeur finie |
+| `i64` | jusqu'à 2⁶² | jusqu'à 2⁵³ | jusqu'à 2⁵³ |
+| `i32` | toute valeur | toute valeur | toute valeur |
+
+Pour un déterminant de degré d, la borne basse vient de d × (emin − 52) ≥ −1074. La borne haute garde les plus grandes sommes sous 2¹⁰²³.
+
+**Précisions sur la mise en œuvre**
+
+- `orient3d` et `incircle` sur entiers passent par f64 : la conversion est exacte jusqu'à 2⁵³. En `i128`, leurs domaines s'arrêteraient à 2⁴⁰ et 2²⁹. Seul `orient2d` utilise `i128`.
+- `is_finite` est dans `Real`, et non dans `Float`, pour que les tolérances fonctionnent sans `std` ni `libm`.
+- Pas de feature `exact` pour l'instant : la référence exacte ne sert qu'aux tests et n'est qu'une dépendance de développement (`num-bigint`). La feature viendra avec les constructions exactes, si elles sont nécessaires.
+- `insphere` s'ajoutera en J8.
+
+**Exactitude.** Aucun désaccord avec le calcul exact sur 10⁷ cas par prédicat. Ces cas sont pour moitié au moins construits sur, ou à quelques ulps, d'une droite, d'un plan ou d'un cercle. La CI les rejoue.
+
+**Vitesse** (`cargo bench -p geom-num`, Apple M3 Pro, Rust 1.98.0, f64) :
+
+| Appel | Durée |
+|---|---|
+| `orient2d` (avec contrôle du domaine) | 2,7 ns |
+| `orient2d_unchecked` | 1,2 ns |
+| `orient3d` | 11 ns |
+| `incircle` | 6,4 ns |
+| `incircle`, points presque alignés (calcul exact) | 510 ns |
