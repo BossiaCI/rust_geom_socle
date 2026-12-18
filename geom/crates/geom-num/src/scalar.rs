@@ -36,6 +36,12 @@ pub trait Real: Scalar + Div<Output = Self> {
     /// Relative part of the default [`Tolerance`](crate::Tolerance).
     const DEFAULT_RELATIVE_TOLERANCE: Self;
 
+    /// Distance between 1 and the next representable value.
+    const EPSILON: Self;
+
+    /// Smallest positive number with full precision. Below it, results lose digits.
+    const MIN_POSITIVE: Self;
+
     /// Absolute value.
     #[must_use]
     fn abs(self) -> Self;
@@ -62,6 +68,8 @@ macro_rules! impl_real {
     ($float:ident, $bits:ident, $tolerance:expr) => {
         impl Real for $float {
             const DEFAULT_RELATIVE_TOLERANCE: Self = $tolerance;
+            const EPSILON: Self = $float::EPSILON;
+            const MIN_POSITIVE: Self = $float::MIN_POSITIVE;
 
             #[inline]
             fn abs(self) -> Self {
@@ -110,9 +118,6 @@ impl_real!(f64, u64, 1.0 / 1_099_511_627_776.0);
 pub trait Float: Real {
     const PI: Self;
 
-    /// Distance between 1 and the next representable value.
-    const EPSILON: Self;
-
     /// Nearest representable value.
     #[must_use]
     fn from_f64(value: f64) -> Self;
@@ -159,7 +164,6 @@ macro_rules! impl_float {
     ($float:ident, $from_f64:expr, $($unary:ident)*) => {
         impl Float for $float {
             const PI: Self = core::$float::consts::PI;
-            const EPSILON: Self = $float::EPSILON;
 
             #[inline]
             fn from_f64(value: f64) -> Self {

@@ -17,5 +17,9 @@ libm = ["geom-num/libm"]
 [dependencies]
 geom-num = { workspace = true }
 
+# Not shipped: independent reference for the tests.
+[dev-dependencies]
+nalgebra = { workspace = true }
+
 [lints]
 workspace = true

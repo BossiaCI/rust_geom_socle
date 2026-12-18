@@ -76,7 +76,7 @@ Pour un déterminant de degré d, la borne basse vient de d × (emin − 52) ≥
 **Précisions sur la mise en œuvre**
 
 - `orient3d` et `incircle` sur entiers passent par f64 : la conversion est exacte jusqu'à 2⁵³. En `i128`, leurs domaines s'arrêteraient à 2⁴⁰ et 2²⁹. Seul `orient2d` utilise `i128`.
-- `is_finite` est dans `Real`, et non dans `Float`, pour que les tolérances fonctionnent sans `std` ni `libm`.
+- `is_finite` est dans `Real`, et non dans `Float`, pour que les tolérances fonctionnent sans `std` ni `libm`. Pour la même raison, J2 y a déplacé `EPSILON` et ajouté `MIN_POSITIVE` : LU et l'inverse d'une matrice n'ont besoin d'aucune fonction mathématique.
 - Pas de feature `exact` pour l'instant : la référence exacte ne sert qu'aux tests et n'est qu'une dépendance de développement (`num-bigint`). La feature viendra avec les constructions exactes, si elles sont nécessaires.
 - `insphere` s'ajoutera en J8.
 

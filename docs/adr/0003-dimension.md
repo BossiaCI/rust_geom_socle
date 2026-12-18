@@ -2,7 +2,7 @@
 
 > **Summary (EN)** — Static dimension with const generics (`Point<T, N>`, `Vector<T, N>`, `Matrix<T, R, C>` stored as arrays). Affine maps are stored as `(linear, translation)` to avoid `N + 1` in types. Projective maps take an explicit `M` checked by `const { assert!(M == N + 1) }`. A runtime-dimension variant (`PointD<T>`) is added at J11 for the nD modeller.
 
-- **Statut** : proposé (2026-12-17), à accepter avant J2
+- **Statut** : accepté (2026-12-18)
 - **Concerne** : `geom-linalg`, `geom-core`, plus tard le modeleur nD
 
 ## Contexte
@@ -33,3 +33,23 @@ Option 3.
 - Aucun `N + 1` dans les signatures, et tout compile en Rust stable.
 - Les algorithmes 2D et 3D restent spécialisés par `impl` (par exemple `impl<T> Area for Polygon<T, 2>`). Seuls les algorithmes réellement génériques en N (boîtes englobantes, distances, enveloppe convexe nD) sont écrits une seule fois.
 - La variante dynamique ne couvre que ce dont le modeleur nD a besoin ; elle ne duplique pas toute l'API.
+
+## Résultats de J2
+
+**Précisions sur la mise en œuvre**
+
+- `Transform::apply_point` renvoie `Option<Point>` : une transformation projective envoie certains points à l'infini. Appelée directement, `Affine::apply_point` renvoie un `Point`.
+- `(f * g)` applique `g` en premier, pour les transformations comme pour les quaternions.
+- `Affine::apply_normal` transforme une normale par l'inverse transposée : `apply_vector` l'inclinerait si l'échelle n'est pas uniforme.
+- `Matrix::inverse` renvoie `None` si la matrice est singulière aux arrondis près. Le critère est le conditionnement de Skeel, qui ne change pas avec l'unité de chaque ligne. `Lu::solve` ne détecte que les pivots exactement nuls.
+- L'`assert!` sur M est évalué à la génération du code : `cargo build` et `cargo test` refusent un M faux, mais pas `cargo check`.
+
+**Exactitude.** Sur 10⁵ cas par propriété et par dimension (2, 3, 4 et 6), avec un conditionnement inférieur à 10⁶, en `f64` :
+
+| Propriété | Seuil du test |
+|---|---|
+| Produits, LU (`A x = b`), QR, SVD, valeurs propres, quaternions : erreur relative à la taille des opérandes | 10⁻¹² |
+| `A · A⁻¹ = I`, conditionnement inférieur à 100 | 10⁻¹² |
+| `A · A⁻¹ = I`, `det(AB) = det(A) det(B)`, aller-retour affine : erreur divisée par le conditionnement | 10⁻¹⁴ |
+
+Les erreurs observées sont inférieures à ces seuils d'un facteur 10 au moins. La division par le conditionnement est nécessaire : à 10⁶, l'arrondi seul cause une erreur d'environ 10⁻¹⁰ sur `A · A⁻¹`, quel que soit l'algorithme. `nalgebra` sert de référence, comme dépendance de développement.

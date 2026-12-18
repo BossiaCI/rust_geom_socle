@@ -187,10 +187,10 @@ Base de calcul : 12,5 h par semaine. Total d'environ 76 semaines de travail, soi
 **Tests (proptest)**
 - `(A·B)·C ≈ A·(B·C)`, `A · A⁻¹ ≈ I`, `det(AB) ≈ det(A)·det(B)`.
 - Une rotation conserve les normes et les distances, `|q| = 1` après composition.
-- Conversions aller-retour vers `nalgebra` et `glam` (features), sans perte.
+- Comparaison avec `nalgebra` (dépendance de développement). Les conversions vers `nalgebra` et `glam` (features) attendent l'ADR-0011, à accepter avant J5.
 
 **Critères de sortie**
-- Propriétés vérifiées sur 10⁵ cas, avec tolérance relative ≤ 1e-12 en f64 pour des matrices bien conditionnées (conditionnement < 10⁶ ; le générateur filtre).
+- Propriétés vérifiées sur 10⁵ cas, avec tolérance relative ≤ 1e-12 en f64 pour des matrices bien conditionnées (conditionnement < 10⁶ ; le générateur filtre). Pour l'inverse et le déterminant, dont l'erreur croît forcément avec le conditionnement, elle est divisée par celui-ci (ADR-0003).
 - `Vector3<f64>` est `Copy`, de taille 24 octets, sans allocation (test `size_of`).
 
 → **Passage A → B** : J1 et J2 sont terminés ; l'API des fondations est gelée en `0.0.x`.

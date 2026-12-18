@@ -95,6 +95,12 @@ jobs:
         run: cargo test --release -p geom-num --test predicates is_exact
         env:
           GEOM_PREDICATE_CASES: 10000000
+      # Exit criterion of milestone J2.
+      - name: Linear algebra properties, 100 000 cases each
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo test --release -p geom-linalg --test properties
+        env:
+          GEOM_LINALG_CASES: 100000
 
   no-std:
     name: no_std (thumbv7em) and Wasm
