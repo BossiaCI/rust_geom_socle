@@ -6,7 +6,7 @@
 |---|---|---|---|
 | [0001](0001-toolchain-et-msrv.md) | Toolchain, MSRV et édition | accepté | — |
 | [0002](0002-hierarchie-numerique.md) | Hiérarchie numérique et prédicats exacts | accepté | — |
-| [0003](0003-dimension.md) | Dimension statique et dynamique, transformations | proposé | J2 |
+| [0003](0003-dimension.md) | Dimension statique et dynamique, transformations | accepté | — |
 | [0004](0004-no-std.md) | `no_std` dès le départ | accepté | — |
 | [0005](0005-coordonnees-sig.md) | Coordonnées SIG (Z et M) | proposé | J5 |
 | [0006](0006-tolerances.md) | Gestion des tolérances | accepté | — |
