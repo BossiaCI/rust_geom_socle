@@ -267,6 +267,7 @@ fn cells_of_a_grid() {
     assert_eq!(cell(f64::NAN), [0, 0]);
     let huge = Aabb::from_corners(Point::new([-f64::MAX; 3]), Point::new([f64::MAX; 3]));
     assert_eq!(curve::cell(Point::new([0.0; 3]), &huge), [1 << 20; 3]);
+    assert_eq!(curve::cell(huge.max(), &huge), [(1 << 21) - 1; 3]);
     assert_eq!(curve::z_order([u32::MAX >> 11; 3]), u64::MAX >> 1);
 }
 

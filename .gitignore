@@ -14,8 +14,8 @@ perf.data*
 data/cache/
 
 # Fuzzing
-fuzz/artifacts/
-fuzz/corpus/
+geom/fuzz/artifacts/
+geom/fuzz/corpus/
 
 # Editors and OS
 .DS_Store
