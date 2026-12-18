@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Area, length, perimeter, centroid and bounding box.
 
+use alloc::vec::Vec;
+
 use geom_linalg::{Point, Point2, Vector, Vector2};
 use geom_num::{Float, Real, Scalar};
 
+use crate::linear::rescaled;
 use crate::{
     Aabb, Arc, Circle, Ellipse, Geometry, GeometryCollection, LineString, LinearRing,
     MultiLineString, MultiPoint, MultiPolygon, Polygon, Rectangle, Segment, Triangle,
@@ -21,6 +24,14 @@ pub trait AreaCoord: Scalar {
     /// repeated at the end.
     #[must_use]
     fn ring_area(points: &[Point2<Self>]) -> Self::Area;
+
+    /// Area of a polygon: that of the first ring minus those of the other ones.
+    #[must_use]
+    fn polygon_area(rings: &[LinearRing<Self>]) -> Self::Area {
+        let mut areas = rings.iter().map(|r| Self::ring_area(r.points()).abs());
+        let exterior = areas.next().unwrap_or(zero());
+        areas.fold(exterior, |area, hole| area - hole)
+    }
 }
 
 macro_rules! impl_area_coord {
@@ -31,25 +42,92 @@ macro_rules! impl_area_coord {
             fn ring_area(points: &[Point2<Self>]) -> Self {
                 // Coordinates relative to a point of the ring: far from the origin, rounding
                 // would otherwise be larger than the area.
-                let Some(origin) = points.first() else {
+                let Some(&origin) = points.first() else {
                     return 0.0;
                 };
-                let local = |p: Point2<Self>| p.map($wide::from) - origin.map($wide::from);
-                let twice: $wide = points
-                    .windows(2)
-                    .map(|w| local(w[0]).perp_dot(local(w[1])))
-                    .sum();
-                $convert(twice / 2.0)
+                let twice = |scale: $wide| -> $wide {
+                    let place = |p: Point2<Self>| p.map(|x| $wide::from(x) * scale);
+                    let local = |p| place(p) - place(origin);
+                    let products = points.windows(2).map(|w| local(w[0]).perp_dot(local(w[1])));
+                    products.sum()
+                };
+                let area = twice(1.0) / 2.0;
+                if area.is_finite() {
+                    return $convert(area);
+                }
+                // The area itself may be representable. Products are then less than 2⁸⁵⁰.
+                $convert(twice(SMALL) / 2.0 / SMALL / SMALL)
             }
         }
     )*};
 }
+
+/// 2⁻⁶⁰⁰.
+const SMALL: f64 = f64::from_bits((1023 - 600) << 52);
 
 #[allow(clippy::cast_possible_truncation)] // Rounds to the nearest value.
 const fn narrow(x: f64) -> f32 {
     x as f32
 }
 impl_area_coord!(f32 f64 narrow; f64 f64 core::convert::identity;);
+
+/// Integer of 192 bits. The sum of the areas of a path that turns several times around a
+/// large square does not fit in 128 bits.
+#[derive(Clone, Copy)]
+struct Wide {
+    high: i64,
+    low: u128,
+}
+
+impl Wide {
+    const ZERO: Self = Self { high: 0, low: 0 };
+
+    fn add(self, other: Self) -> Self {
+        let (low, carry) = self.low.overflowing_add(other.low);
+        Self {
+            high: self.high + other.high + i64::from(carry),
+            low,
+        }
+    }
+
+    fn neg(self) -> Self {
+        let not = Self {
+            high: !self.high,
+            low: !self.low,
+        };
+        not.add(Self { high: 0, low: 1 })
+    }
+
+    fn abs(self) -> Self {
+        if self.high < 0 { self.neg() } else { self }
+    }
+
+    /// Rounded once below 2¹²⁸.
+    #[allow(clippy::cast_precision_loss)]
+    fn to_f64(self) -> f64 {
+        const TWO_128: f64 = u128::MAX as f64; // Rounded up.
+        let Self { high, low } = self.abs();
+        let magnitude = high as f64 * TWO_128 + low as f64;
+        if self.high < 0 { -magnitude } else { magnitude }
+    }
+}
+
+impl From<i128> for Wide {
+    fn from(x: i128) -> Self {
+        Self {
+            high: if x < 0 { -1 } else { 0 },
+            low: x.cast_unsigned(),
+        }
+    }
+}
+
+/// Twice the signed area of a closed path.
+fn twice_area<T: Scalar + Into<i128>>(points: &[Point2<T>]) -> Wide {
+    points.windows(2).fold(Wide::ZERO, |sum, w| {
+        let [[ax, ay], [bx, by]] = [w[0], w[1]].map(|p| p.to_array().map(Into::into));
+        sum.add((ax * by - ay * bx).into())
+    })
+}
 
 macro_rules! impl_area_coord_for_integers {
     ($($type:ident)*) => {$(
@@ -58,17 +136,14 @@ macro_rules! impl_area_coord_for_integers {
             type Area = f64;
 
             fn ring_area(points: &[Point2<Self>]) -> f64 {
-                // Partial sums may wrap around. The total is right if it fits.
-                let cross = |a: Point2<Self>, b: Point2<Self>| {
-                    let [[ax, ay], [bx, by]] = [a, b].map(|p| p.to_array().map(i128::from));
-                    (ax * by).wrapping_sub(ay * bx)
-                };
-                let twice = points
-                    .windows(2)
-                    .fold(0_i128, |sum, w| sum.wrapping_add(cross(w[0], w[1])));
-                #[allow(clippy::cast_precision_loss)]
-                let twice = twice as f64;
-                twice / 2.0
+                twice_area(points).to_f64() / 2.0
+            }
+
+            fn polygon_area(rings: &[LinearRing<Self>]) -> f64 {
+                let mut areas = rings.iter().map(|r| twice_area(r.points()).abs());
+                let exterior = areas.next().unwrap_or(Wide::ZERO);
+                let twice = areas.fold(exterior, |area, hole| area.add(hole.neg()));
+                twice.to_f64() / 2.0
             }
         }
     )*};
@@ -166,7 +241,7 @@ impl<T: Float> Area for Ellipse<T> {
     type Output = T;
 
     fn area(&self) -> T {
-        T::PI * self.semi_axes().x() * self.semi_axes().y()
+        T::PI * (self.semi_axes().x() * self.semi_axes().y())
     }
 }
 
@@ -174,10 +249,7 @@ impl<T: AreaCoord> Area for Polygon<T> {
     type Output = T::Area;
 
     fn area(&self) -> T::Area {
-        let exterior = self.exterior().map_or(zero(), Area::area);
-        self.holes()
-            .iter()
-            .fold(exterior, |area, hole| area - hole.area())
+        T::polygon_area(self.rings())
     }
 }
 
@@ -330,11 +402,12 @@ impl<T: Float> Perimeter for Ellipse<T> {
     fn perimeter(&self) -> T {
         let [a, b] = self.semi_axes().to_array();
         let (scale, b) = (a.max(b), a.min(b));
-        if b <= T::zero() {
+        let ratio = b / scale;
+        if scale <= T::zero() || ratio <= T::zero() {
             return T::from_f64(4.0) * scale; // Flat: there and back. Zero if both are.
         }
         let half = T::from_f64(0.5);
-        let (mut a, mut b) = (T::one(), b / scale);
+        let (mut a, mut b) = (T::one(), ratio);
         let mut sum = (T::one() + b * b) * half;
         let mut weight = T::one();
         for _ in 0..16 {
@@ -346,7 +419,7 @@ impl<T: Float> Perimeter for Ellipse<T> {
             weight = weight + weight;
             (a, b) = ((a + b) * half, (a * b).sqrt());
         }
-        (T::PI + T::PI) * scale * sum / ((a + b) * half)
+        scale * ((T::PI + T::PI) * sum / ((a + b) * half))
     }
 }
 
@@ -544,118 +617,145 @@ pub trait Centroid<T, const N: usize> {
     fn centroid(&self) -> Option<Point<T, N>>;
 }
 
-/// Sum of positions, in the frame of [`Centering`], weighted by area, length or number.
-#[derive(Clone, Copy)]
-struct Moment<T, const N: usize> {
+/// Center and size of a part of a shape.
+struct Part<T, const N: usize> {
+    center: Point<T, N>,
+    /// Length, area or number, in the unit below.
     weight: T,
-    sum: Vector<T, N>,
+    unit: T,
 }
 
-impl<T: Float, const N: usize> Moment<T, N> {
-    fn zero() -> Self {
-        Self {
-            weight: T::zero(),
-            sum: Vector::zero(),
-        }
-    }
-
-    fn add(&mut self, weight: T, position: Vector<T, N>) {
-        self.weight = self.weight + weight;
-        self.sum += position * weight;
-    }
-}
-
-/// One moment per dimension.
-///
-/// Positions are relative to the center of the shape and at most 1 in magnitude, to lose no
+/// Coordinates relative to the center of some points, and at most 1 in magnitude, to lose no
 /// digits far from (0, 0) and not to overflow.
-struct Centering<T, const N: usize> {
+struct Frame<T, const N: usize> {
     origin: Point<T, N>,
     scale: T,
-    surfaces: Moment<T, N>,
-    lines: Moment<T, N>,
-    points: Moment<T, N>,
 }
 
-impl<T: Float, const N: usize> Centering<T, N> {
-    fn new(around: &Aabb<T, N>) -> Self {
-        let (origin, zero) = (around.center(), Moment::zero());
-        let half = (around.max() - origin).max_norm();
+impl<T: Float, const N: usize> Frame<T, N> {
+    fn around(points: impl IntoIterator<Item = Point<T, N>>) -> Option<Self> {
+        let aabb = Aabb::from_points(points)?;
+        let origin = aabb.center();
+        let half = (aabb.max() - origin).max_norm();
         let scale = if half > T::zero() { half } else { T::one() };
-        Self {
-            origin,
-            scale,
-            surfaces: zero,
-            lines: zero,
-            points: zero,
+        Some(Self { origin, scale })
+    }
+
+    fn local(&self, p: Point<T, N>) -> Vector<T, N> {
+        (p - self.origin) / self.scale
+    }
+
+    fn part(&self, weight: T, sum: Vector<T, N>) -> Part<T, N> {
+        Part {
+            center: self.origin + sum / weight * self.scale,
+            weight,
+            unit: self.scale,
         }
     }
+}
 
-    fn local(&self, p: Point<T, N>) -> Point<T, N> {
-        Point::origin() + (p - self.origin) / self.scale
+/// Center of a path, or `None` if it has no length.
+fn part_of_path<T: Float, const N: usize>(points: &[Point<T, N>]) -> Option<Part<T, N>> {
+    let frame = Frame::around(points.iter().copied())?;
+    let (mut length, mut sum) = (T::zero(), Vector::zero());
+    for w in points.windows(2) {
+        let (a, b) = (frame.local(w[0]), frame.local(w[1]));
+        let distance = (b - a).norm();
+        length = length + distance;
+        sum += (a + b) * (distance * T::from_f64(0.5));
     }
+    (length > T::zero()).then(|| frame.part(length, sum))
+}
 
-    fn point(&mut self, p: Point<T, N>) {
-        self.points.add(T::one(), self.local(p).to_vector());
+/// Center of a polygon, or `None` if it has no area.
+fn part_of_polygon<T: Float>(polygon: &Polygon<T>) -> Option<Part<T, 2>> {
+    let frame = Frame::around(polygon.rings().iter().flat_map(LinearRing::points).copied())?;
+    let (mut area, mut sum, mut noise) = (T::zero(), Vector::zero(), T::zero());
+    for (i, ring) in polygon.rings().iter().enumerate() {
+        let points = ring.points();
+        let origin = frame.local(points[0]);
+        // Triangles from the first point of the ring. Their weight is twice their area.
+        let (mut weight, mut moment) = (T::zero(), Vector::zero());
+        let (mut size, mut count) = (T::zero(), T::zero());
+        for w in points.windows(2) {
+            let (u, v) = (frame.local(w[0]) - origin, frame.local(w[1]) - origin);
+            let twice = u.perp_dot(v);
+            weight = weight + twice;
+            moment += (u + v) * (twice / T::from_f64(3.0));
+            size = size + (u.x() * v.y()).abs() + (u.y() * v.x()).abs();
+            count = count + T::one();
+        }
+        noise = noise + size * count * T::EPSILON;
+        // Outer rings count as positive and holes as negative, whatever their direction.
+        let sign = if (weight < T::zero()) == (i == 0) {
+            -T::one()
+        } else {
+            T::one()
+        };
+        area = area + weight * sign;
+        sum += (moment + origin * weight) * sign;
+    }
+    // Below the noise, the area is zero up to rounding, and the center meaningless.
+    (area > noise).then(|| frame.part(area, sum))
+}
+
+/// Parts of a shape that have one dimension. Those of other dimensions are ignored, however
+/// far they are.
+struct Parts<T, const N: usize> {
+    dimension: u8,
+    list: Vec<Part<T, N>>,
+    /// Whether all coordinates are finite, including those of ignored parts.
+    is_finite: bool,
+}
+
+impl<T: Float, const N: usize> Parts<T, N> {
+    fn points(&mut self, points: &[Point<T, N>]) {
+        self.is_finite &= points.iter().all(|p| p.is_finite());
+        if self.dimension == 0 {
+            self.list.extend(points.iter().map(|p| Part {
+                center: *p,
+                weight: T::one(),
+                unit: T::one(),
+            }));
+        }
     }
 
     fn path(&mut self, points: &[Point<T, N>]) {
-        for w in points.windows(2) {
-            let (a, b) = (self.local(w[0]), self.local(w[1]));
-            self.lines.add(a.distance(b), a.midpoint(b).to_vector());
+        self.points(points);
+        if self.dimension == 1 {
+            self.list.extend(part_of_path(points));
         }
-        // Only used if all lengths are zero.
-        points.iter().for_each(|p| self.point(*p));
     }
 
-    fn finish(&self) -> Option<Point<T, N>> {
-        [self.surfaces, self.lines, self.points]
-            .into_iter()
-            .find(|m| m.weight > T::zero())
-            .map(|m| self.origin + m.sum / m.weight * self.scale)
-            .filter(|p| p.is_finite())
+    /// Mean of the centers.
+    fn center(&self) -> Option<Point<T, N>> {
+        let frame = Frame::around(self.list.iter().map(|part| part.center))?;
+        let largest = self.list.iter().fold(T::zero(), |u, part| u.max(part.unit));
+        let (mut total, mut sum) = (T::zero(), Vector::zero());
+        for part in &self.list {
+            let ratio = part.unit / largest;
+            let weight = (0..self.dimension).fold(part.weight, |weight, _| weight * ratio);
+            total = total + weight;
+            sum += frame.local(part.center) * weight;
+        }
+        Some(frame.part(total, sum).center)
     }
 }
 
-impl<T: Float> Centering<T, 2> {
+impl<T: Float> Parts<T, 2> {
     fn polygon(&mut self, polygon: &Polygon<T>) {
-        let mut total = Moment::zero();
-        let mut noise = T::zero();
-        for (i, ring) in polygon.rings().iter().enumerate() {
-            let points = ring.points();
-            self.path(points);
-            let origin = self.local(points[0]);
-            // Triangles from the first point of the ring. Their weight is twice their area.
-            let (mut moment, mut size, mut count) = (Moment::zero(), T::zero(), T::zero());
-            for w in points.windows(2) {
-                let (u, v) = (self.local(w[0]) - origin, self.local(w[1]) - origin);
-                moment.add(u.perp_dot(v), (u + v) / T::from_f64(3.0));
-                size = size + (u.x() * v.y()).abs() + (u.y() * v.x()).abs();
-                count = count + T::one();
-            }
-            noise = noise + size * count * T::EPSILON;
-            // Outer rings count as positive and holes as negative, whatever their direction.
-            let sign = if (moment.weight < T::zero()) == (i == 0) {
-                -T::one()
-            } else {
-                T::one()
-            };
-            total.weight = total.weight + moment.weight * sign;
-            total.sum += (moment.sum + origin.to_vector() * moment.weight) * sign;
-        }
-        // Below the noise, the area is zero up to rounding, and the center meaningless.
-        if total.weight > noise {
-            self.surfaces.weight = self.surfaces.weight + total.weight;
-            self.surfaces.sum += total.sum;
+        polygon.rings().iter().for_each(|r| self.path(r.points()));
+        if self.dimension == 2 {
+            self.list.extend(part_of_polygon(polygon));
         }
     }
 
     fn geometry(&mut self, geometry: &Geometry<T>) {
         match geometry {
-            Geometry::Point(g) => self.point(*g),
+            Geometry::Point(g) => self.points(&[*g]),
             Geometry::LineString(g) => self.path(g.points()),
             Geometry::Polygon(g) => self.polygon(g),
-            Geometry::MultiPoint(g) => g.0.iter().for_each(|p| self.point(*p)),
+            Geometry::MultiPoint(g) => self.points(&g.0),
             Geometry::MultiLineString(g) => g.0.iter().for_each(|l| self.path(l.points())),
             Geometry::MultiPolygon(g) => g.0.iter().for_each(|p| self.polygon(p)),
             Geometry::GeometryCollection(g) => g.0.iter().for_each(|g| self.geometry(g)),
@@ -663,76 +763,91 @@ impl<T: Float> Centering<T, 2> {
     }
 }
 
-/// Runs `add` in the frame of the shape.
-fn centroid_of<T: Float, const N: usize>(
-    shape: &impl BoundingBox<T, N>,
-    add: impl FnOnce(&mut Centering<T, N>),
-) -> Option<Point<T, N>> {
-    let mut centering = Centering::new(&shape.bounding_box()?);
-    add(&mut centering);
-    centering.finish()
+/// `p` if its coordinates are finite.
+fn finite<T: Real, const N: usize>(p: Point<T, N>) -> Option<Point<T, N>> {
+    p.is_finite().then_some(p)
+}
+
+/// Centroid of the parts of highest dimension among those that `add` gives.
+fn centroid_of<T: Float, const N: usize>(add: impl Fn(&mut Parts<T, N>)) -> Option<Point<T, N>> {
+    for dimension in [2, 1, 0] {
+        let mut parts = Parts {
+            dimension,
+            list: Vec::new(),
+            is_finite: true,
+        };
+        add(&mut parts);
+        if !parts.is_finite {
+            return None;
+        }
+        if !parts.list.is_empty() {
+            return finite(parts.center()?);
+        }
+    }
+    None
 }
 
 impl<T: Float, const N: usize> Centroid<T, N> for LineString<T, N> {
     fn centroid(&self) -> Option<Point<T, N>> {
-        centroid_of(self, |c| c.path(self.points()))
+        centroid_of(|c| c.path(self.points()))
     }
 }
 
 impl<T: Float, const N: usize> Centroid<T, N> for MultiPoint<T, N> {
     fn centroid(&self) -> Option<Point<T, N>> {
-        centroid_of(self, |c| self.0.iter().for_each(|p| c.point(*p)))
+        centroid_of(|c| c.points(&self.0))
     }
 }
 
 impl<T: Float, const N: usize> Centroid<T, N> for MultiLineString<T, N> {
     fn centroid(&self) -> Option<Point<T, N>> {
-        centroid_of(self, |c| self.0.iter().for_each(|l| c.path(l.points())))
+        centroid_of(|c| self.0.iter().for_each(|l| c.path(l.points())))
     }
 }
 
 impl<T: Float> Centroid<T, 2> for Polygon<T> {
     fn centroid(&self) -> Option<Point2<T>> {
-        centroid_of(self, |c| c.polygon(self))
+        centroid_of(|c| c.polygon(self))
     }
 }
 
 impl<T: Float> Centroid<T, 2> for MultiPolygon<T> {
     fn centroid(&self) -> Option<Point2<T>> {
-        centroid_of(self, |c| self.0.iter().for_each(|p| c.polygon(p)))
+        centroid_of(|c| self.0.iter().for_each(|p| c.polygon(p)))
     }
 }
 
 impl<T: Float> Centroid<T, 2> for GeometryCollection<T> {
     fn centroid(&self) -> Option<Point2<T>> {
-        centroid_of(self, |c| self.0.iter().for_each(|g| c.geometry(g)))
+        centroid_of(|c| self.0.iter().for_each(|g| c.geometry(g)))
     }
 }
 
 impl<T: Float> Centroid<T, 2> for Geometry<T> {
     fn centroid(&self) -> Option<Point2<T>> {
-        centroid_of(self, |c| c.geometry(self))
+        centroid_of(|c| c.geometry(self))
     }
 }
 
 impl<T: Real, const N: usize> Centroid<T, N> for Segment<T, N> {
     fn centroid(&self) -> Option<Point<T, N>> {
-        Some(self.start.midpoint(self.end))
+        finite(self.start.midpoint(self.end))
     }
 }
 
 impl<T: Real, const N: usize> Centroid<T, N> for Triangle<T, N> {
     /// Mean of the corners, even if the triangle has no area.
     fn centroid(&self) -> Option<Point<T, N>> {
-        let [a, b, c] = self.points;
         let three = T::one() + T::one() + T::one();
-        Some(a + ((b - a) + (c - a)) / three)
+        finite(rescaled(self.points, |[a, b, c]| {
+            a + ((b - a) + (c - a)) / three
+        }))
     }
 }
 
 impl<T: Real, const N: usize> Centroid<T, N> for Aabb<T, N> {
     fn centroid(&self) -> Option<Point<T, N>> {
-        Some(self.center())
+        finite(self.center())
     }
 }
 
@@ -744,7 +859,7 @@ impl<T: Float> Centroid<T, 2> for Arc<T> {
         } else {
             half.sin() / half
         };
-        Some(self.center() + (self.at(T::from_f64(0.5)) - self.center()) * ratio)
+        finite(self.center() + self.direction(T::from_f64(0.5)) * (self.radius() * ratio))
     }
 }
 
@@ -752,7 +867,7 @@ macro_rules! impl_centroid_at_center {
     ($($type:ident)*) => {$(
         impl<T: Real> Centroid<T, 2> for $type<T> {
             fn centroid(&self) -> Option<Point2<T>> {
-                Some(self.center())
+                finite(self.center())
             }
         }
     )*};

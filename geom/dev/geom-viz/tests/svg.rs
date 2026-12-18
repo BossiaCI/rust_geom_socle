@@ -35,3 +35,16 @@ fn empty_and_flat_shapes_give_finite_numbers() {
         assert!(text.ends_with("</svg>\n") && !text.contains("NaN") && !text.contains("inf"));
     }
 }
+
+#[test]
+fn extreme_sizes_give_finite_numbers() {
+    for size in [1e308, 1e-320] {
+        let mut svg = Svg::new();
+        let line = Segment::new(Point::new([-size, 0.0]), Point::new([size, 0.0]));
+        svg.draw(&line, Style::stroke("red"));
+        assert!(
+            svg.to_string().contains("M 24.00 24.00 L 776.00 24.00"),
+            "{svg}"
+        );
+    }
+}

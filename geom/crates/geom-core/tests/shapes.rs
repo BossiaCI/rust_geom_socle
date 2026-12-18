@@ -436,3 +436,186 @@ fn points_that_are_not_finite_have_no_closest_point() {
         None
     );
 }
+
+#[test]
+fn differences_may_overflow() {
+    let (left, right) = (pt(-1e308_f64, 0.0), pt(1e308, 0.0));
+    let segment = Segment::new(left, right);
+    assert_eq!(
+        segment
+            .closest_point(pt(0.0, 0.0))
+            .map(|p: Point2<f64>| p.x().abs() < 1e293),
+        Some(true)
+    );
+    assert_eq!(segment.closest_point(pt(1.5e308, 1.0)), Some(right));
+    // A short segment, seen from far away.
+    let short = Segment::new(pt(0.0, 0.0), pt(1e-320, 0.0));
+    assert_eq!(short.closest_point(left), Some(short.start));
+    assert_eq!(short.closest_point(right), Some(short.end));
+
+    let far = MultiPoint(vec![pt(-1.5e308, 0.0), left]);
+    assert_eq!(far.closest_point(pt(1.5e308, 0.0)), Some(left));
+
+    let line = Line::through(left, right).unwrap();
+    assert_eq!(line.direction.into_vector().x(), 1.0);
+    let up = pt(-1e308, 1e308);
+    let (line, ray) = (
+        Line::through(left, up).unwrap(),
+        Ray::through(left, up).unwrap(),
+    );
+    assert_eq!(line.closest_point(pt(1e308, 5.0)), Some(pt(-1e308, 5.0)));
+    assert_eq!(ray.closest_point(pt(1e308, 5.0)), Some(pt(-1e308, 5.0)));
+    assert_eq!(ray.closest_point(pt(1e308, -5.0)), Some(left));
+
+    let circle = Circle::new(left, 1e307).unwrap();
+    assert!(
+        circle
+            .closest_point(right)
+            .unwrap()
+            .distance(pt(-9e307, 0.0))
+            < 1e293
+    );
+    let center = Triangle::new(left, right, pt(0.0, 1.0)).centroid().unwrap();
+    assert!(close(center.y(), 1.0 / 3.0) && center.x().abs() < 1e293);
+}
+
+#[test]
+fn results_that_overflow_are_refused() {
+    let arc = Arc::new(pt(1e308, 0.0), 1e308, 0.0, 0.0).unwrap();
+    assert_eq!(arc.closest_point(pt(1.1e308, 0.0)), None);
+    // The middle of this full turn cannot be represented, but its center can.
+    let arc = Arc::new(pt(1e308, 0.0), 1e308, PI, TAU).unwrap();
+    assert!((arc.centroid().unwrap() - pt(1e308, 0.0)).max_norm() < 1e293);
+}
+
+#[test]
+fn large_start_angles_keep_the_sweep() {
+    let arc = |sweep| Arc::new(pt(0.0, 0.0), 1.0, 1e20, sweep).unwrap();
+    let (sin, cos) = 1e20_f64.sin_cos();
+    assert!(near(Some(arc(0.0).at(0.0)), pt(cos, sin)));
+    assert!(near(arc(0.0).closest_point(pt(1.0, 0.0)), pt(cos, sin)));
+    let b = arc(0.0).bounding_box().unwrap();
+    assert!(near(Some(b.min()), pt(cos, sin)) && near(Some(b.max()), pt(cos, sin)));
+    let quarter = arc(FRAC_PI_2);
+    assert!(near(Some(quarter.at(1.0)), pt(-sin, cos)));
+}
+
+#[test]
+fn ellipses_of_extreme_sizes() {
+    let axis = Vector::new([1.0, 0.0]).normalize().unwrap();
+    let ellipse = |a, b| Ellipse::new(pt(0.0, 0.0), axis, a, b).unwrap();
+    for far in [1e30, 1e200, 1e308] {
+        assert!(near(
+            ellipse(1.0, 1.0).closest_point(pt(far, 0.0)),
+            pt(1.0, 0.0)
+        ));
+        assert!(near(
+            ellipse(2.0, 1.0).closest_point(pt(0.0, -far)),
+            pt(0.0, -1.0)
+        ));
+        let diagonal = ellipse(1.0, 1.0).closest_point(pt(far, far));
+        assert!(near(diagonal, pt(0.5_f64.sqrt(), 0.5_f64.sqrt())));
+    }
+    let nothing = ellipse(0.0, 0.0);
+    assert_eq!(nothing.closest_point(pt(3.0, 4.0)), Some(pt(0.0, 0.0)));
+    assert_eq!(nothing.perimeter(), 0.0);
+
+    assert!(close(ellipse(1e308, 1e-308).area(), PI));
+    assert!(close(ellipse(1e-308, 1e308).area(), PI));
+    assert!(close(ellipse(1e150, 1e-200).perimeter() / 1e150, 4.0));
+    assert!(close(
+        ellipse(3e307, 1e307).perimeter() / 1e307,
+        13.364_893_220_555_26
+    ));
+}
+
+#[test]
+fn areas_do_not_overflow_before_the_result() {
+    let triangle = Triangle::new(pt(0.0, 0.0), pt(1e308, 0.0), pt(0.0, 2.0));
+    assert!(close(triangle.area() / 1e308, 1.0));
+    let reversed = Triangle::new(pt(0.0, 0.0), pt(0.0, 2.0), pt(1e308, 0.0));
+    assert!(close(reversed.signed_area() / 1e308, -1.0));
+    let huge = Aabb::from_corners(pt(-1e308, -1e308), pt(1e308, 1e308));
+    assert_eq!(huge.area(), f64::INFINITY);
+
+    // Twice around the largest square: the sum needs 129 bits.
+    let m = (1_i64 << 62) - 1;
+    let square = [[-m, -m], [m, -m], [m, m], [-m, m]];
+    let twice: Vec<_> = square
+        .iter()
+        .chain(&square)
+        .copied()
+        .map(Point::new)
+        .collect();
+    let twice = LinearRing::from_open(twice).unwrap();
+    assert!(close(twice.signed_area() / 2_f64.powi(127), 1.0));
+    assert!(close(
+        twice.reversed().signed_area() / 2_f64.powi(127),
+        -1.0
+    ));
+
+    // The hole leaves a border of width 1.
+    let side = 1_i64 << 60;
+    let hole = ring([[1, 1], [side - 1, 1], [side - 1, side - 1], [1, side - 1]]);
+    let exterior = ring([[0, 0], [side, 0], [side, side], [0, side]]);
+    let border = Polygon::new(exterior, vec![hole]);
+    assert_eq!(border.area(), 2_f64.powi(62)); // 2⁶² − 4, rounded.
+}
+
+#[test]
+fn far_members_do_not_move_the_centroid() {
+    let square = Polygon::from(Aabb::from_corners(pt(0.0, 0.0), pt(1.0, 1.0)));
+    for far in [1e20, 1e200, 1e308] {
+        let point = Geometry::from(pt(far, 0.0));
+        for parts in [
+            vec![square.clone().into(), point.clone()],
+            vec![point, square.clone().into()],
+        ] {
+            assert!(near(GeometryCollection(parts).centroid(), pt(0.5, 0.5)));
+        }
+        let lines = GeometryCollection(vec![
+            pt(0.0, far).into(),
+            line([[0.0, 0.0], [2.0, 0.0]]).into(),
+            line([[4.0, 0.0], [4.0, 1.0]]).into(),
+        ]);
+        assert!(near(lines.centroid(), pt(2.0, 1.0 / 6.0)));
+    }
+    let large = Polygon::from(Aabb::from_corners(pt(2.0, 0.0), pt(4.0, 2.0)));
+    let both = MultiPolygon(vec![square, large]);
+    assert!(near(both.centroid(), pt(12.5 / 5.0, 4.5 / 5.0)));
+}
+
+#[test]
+fn invalid_members_count_in_any_order() {
+    let square = Geometry::from(square_with_hole());
+    let check = |other: Geometry<f64>, expected: Option<Location>| {
+        let mut parts = vec![square.clone(), other];
+        for _ in 0..2 {
+            parts.reverse();
+            let shape = GeometryCollection(parts.clone());
+            assert_eq!(shape.locate(&pt(3.0, 3.0)), expected);
+            let has_nan = !shape.centroid().is_some_and(|c| c.x() < 3.0);
+            assert_eq!(has_nan, parts.iter().any(|g| g.length().is_nan()));
+        }
+    };
+    check(line([[f64::NAN, 1.0], [0.0, 0.0]]).into(), None);
+    check(line([[1e300, 1.0], [0.0, 0.0]]).into(), None);
+    check(
+        line([[3.0, 3.0], [9.0, 9.0]]).into(),
+        Some(Location::Inside),
+    );
+
+    let nan = pt(f64::NAN, 1.0);
+    let o = pt(0.0, 0.0);
+    let axis = Vector::new([1.0, 0.0]).normalize().unwrap();
+    assert_eq!(Segment::new(o, nan).centroid(), None);
+    assert_eq!(Triangle::new(o, o, nan).centroid(), None);
+    assert_eq!(Aabb::from_corners(nan, nan).centroid(), None);
+    assert_eq!(Circle::new(nan, 1.0).unwrap().centroid(), None);
+    assert_eq!(Arc::new(nan, 1.0, 0.0, 1.0).unwrap().centroid(), None);
+    assert_eq!(
+        Rectangle::new(nan, axis, 1.0, 1.0).unwrap().centroid(),
+        None
+    );
+    assert_eq!(Ellipse::new(nan, axis, 1.0, 1.0).unwrap().centroid(), None);
+}

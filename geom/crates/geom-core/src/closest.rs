@@ -6,6 +6,7 @@ use alloc::vec::Vec;
 use geom_linalg::{Point, Point2};
 use geom_num::{Float, GeomFloat};
 
+use crate::linear::{difference, direction, rescaled};
 use crate::{
     Aabb, Arc, BoundingBox, Circle, Contains, Ellipse, Geometry, GeometryCollection, Line,
     LineString, LinearRing, MultiLineString, MultiPoint, MultiPolygon, Polygon, Ray, Rectangle,
@@ -18,8 +19,8 @@ use crate::{
 pub trait ClosestPoint<T: Float, const N: usize> {
     /// Closest point of the shape. If several are as close, one of them.
     ///
-    /// `None` if the shape is empty, if a coordinate is infinite or NaN, or where
-    /// [`Contains::locate`] returns `None`.
+    /// `None` if the shape is empty, if a coordinate is infinite or NaN, if the result
+    /// overflows, or where [`Contains::locate`] returns `None`.
     #[must_use]
     fn closest_point(&self, p: Point<T, N>) -> Option<Point<T, N>>;
 
@@ -42,9 +43,11 @@ fn closest_of<T: Float, const N: usize>(
     points: impl IntoIterator<Item = Point<T, N>>,
 ) -> Option<Point<T, N>> {
     finite(p)?;
-    let mut best: Option<(Point<T, N>, T)> = None;
+    let mut best: Option<(Point<T, N>, [T; 2])> = None;
     for q in points {
         let distance = finite(q)?.distance(p);
+        // The second number only matters if the first one overflows.
+        let distance = [distance, difference(p, q).0.norm()];
         if best.is_none_or(|(_, smallest)| distance < smallest) {
             best = Some((q, distance));
         }
@@ -66,12 +69,15 @@ fn closest_on_path<T: Float, const N: usize>(
 fn closest_on_segment<T: Float, const N: usize>(s: &Segment<T, N>, p: Point<T, N>) -> Point<T, N> {
     let (direction, v) = (s.to_vector(), p - s.start);
     let squared = direction.norm_squared();
-    let t = if squared.is_finite() && squared * T::EPSILON >= T::MIN_POSITIVE {
-        direction.dot(v) / squared
+    let dot = direction.dot(v);
+    let t = if squared.is_finite() && squared * T::EPSILON >= T::MIN_POSITIVE && dot.is_finite() {
+        dot / squared
     } else {
-        // The square overflows or loses digits.
+        // The square or the product overflows or loses digits.
+        let (direction, length_unit) = difference(s.start, s.end);
+        let (v, unit) = difference(s.start, p);
         match direction.normalize() {
-            Some(unit) => unit.dot(v) / direction.norm(),
+            Some(axis) => axis.dot(v) / direction.norm() * (unit / length_unit),
             None => T::zero(), // Equal ends.
         }
     };
@@ -98,13 +104,22 @@ impl<T: Float, const N: usize> ClosestPoint<T, N> for Segment<T, N> {
 
 impl<T: Float, const N: usize> ClosestPoint<T, N> for Line<T, N> {
     fn closest_point(&self, p: Point<T, N>) -> Option<Point<T, N>> {
-        finite(self.at(self.direction.dot(finite(p)? - self.origin)))
+        finite(p)?;
+        finite(rescaled([self.origin, p], |[origin, p]| {
+            origin + self.direction * self.direction.dot(p - origin)
+        }))
     }
 }
 
 impl<T: Float, const N: usize> ClosestPoint<T, N> for Ray<T, N> {
     fn closest_point(&self, p: Point<T, N>) -> Option<Point<T, N>> {
-        finite(self.at(self.direction.dot(finite(p)? - self.origin).max(T::zero())))
+        finite(p)?;
+        finite(rescaled([self.origin, p], |[origin, p]| {
+            let distance = self.direction.dot(p - origin);
+            // `max` would turn NaN into 0.
+            let is_behind = distance < T::zero();
+            origin + self.direction * if is_behind { T::zero() } else { distance }
+        }))
     }
 }
 
@@ -167,18 +182,19 @@ impl<T: Float> ClosestPoint<T, 2> for Circle<T> {
         if v.norm() <= self.radius() {
             return Some(p);
         }
-        Some(self.center() + v.normalize()? * self.radius())
+        let direction = direction(self.center(), p)?;
+        finite(self.center() + direction * self.radius())
     }
 }
 
 impl<T: Float> ClosestPoint<T, 2> for Arc<T> {
     fn closest_point(&self, p: Point2<T>) -> Option<Point2<T>> {
-        let v = finite(p)? - self.center();
+        finite(p)?;
         let ends = [self.at(T::zero()), self.at(T::one())];
         // At the center, all points of the arc are as close.
-        match v.normalize() {
-            Some(direction) if self.covers_angle(v.y().atan2(v.x())) => {
-                Some(self.center() + direction * self.radius())
+        match direction(self.center(), p).map(|v| v.into_vector()) {
+            Some(v) if self.covers_angle(v.y().atan2(v.x())) => {
+                finite(self.center() + v * self.radius())
             }
             _ => closest_of(p, ends),
         }
@@ -198,15 +214,27 @@ impl<T: Float> ClosestPoint<T, 2> for Ellipse<T> {
             return None;
         }
         let y = local.to_vector().map(geom_num::Real::abs);
-        // In a unit where the squares below do not overflow.
-        let scale = y.max_norm().max(self.semi_axes().max_norm());
-        let (y, axes) = (y / scale, self.semi_axes() / scale);
+        // In a unit where the squares below do not overflow, nor underflow unless an axis
+        // is negligible.
+        let scale = self.semi_axes().max_norm();
+        if scale <= T::zero() {
+            return Some(self.center()); // Reduced to a point.
+        }
+        // From far away, only the direction of the point matters, up to rounding.
+        let far = T::one() / (T::EPSILON * T::EPSILON);
+        let distance = y.max_norm();
+        let y = if distance / scale <= far {
+            y / scale
+        } else {
+            y / distance * far
+        };
+        let axes = self.semi_axes() / scale;
         // The closest point is x = a² y / (t + a²), for the t ≥ 0 that puts it on the ellipse.
         let at = |t: T| {
             let coordinate = |i: usize| {
                 let square = axes[i] * axes[i];
                 if square == T::zero() {
-                    T::zero()
+                    T::zero() // Flat, up to rounding.
                 } else {
                     y[i] * (square / (t + square))
                 }
@@ -240,7 +268,7 @@ impl<T: Float> ClosestPoint<T, 2> for Ellipse<T> {
         }
         let x = at(high).map(|x| x * scale);
         let signed = |i: usize| if local[i] < T::zero() { -x[i] } else { x[i] };
-        Some(self.to_world(Point2::new([signed(0), signed(1)])))
+        finite(self.to_world(Point2::new([signed(0), signed(1)])))
     }
 }
 

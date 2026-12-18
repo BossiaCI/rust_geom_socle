@@ -221,16 +221,20 @@ fn escape(text: &str) -> String {
 
 impl fmt::Display for Svg {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (min, size) = self.bounds().map_or(([0.0, 0.0], [0.0, 0.0]), |b| {
-            (b.min().to_array(), b.size().to_array())
+        // Halves, so that differences do not overflow.
+        let half = |p: Point2<f64>| p.map(|x| x / 2.0);
+        let (min, size) = self.bounds().map_or(([0.0; 2], [0.0; 2]), |b| {
+            let (min, max) = (half(b.min()), half(b.max()));
+            (min.to_array(), (max - min).to_array())
         });
         let inner = WIDTH - 2.0 * MARGIN;
         let largest = size[0].max(size[1]);
-        let scale = if largest > 0.0 { inner / largest } else { 1.0 };
-        let height = size[1] * scale + 2.0 * MARGIN;
+        let largest = if largest > 0.0 { largest } else { 1.0 };
+        let height = size[1] / largest * inner + 2.0 * MARGIN;
         let place = |p: &Point2<f64>| {
-            let x = MARGIN + (p.x() - min[0]) * scale;
-            let y = height - MARGIN - (p.y() - min[1]) * scale;
+            let p = half(*p);
+            let x = MARGIN + (p.x() - min[0]) / largest * inner;
+            let y = height - MARGIN - (p.y() - min[1]) / largest * inner;
             (x, y)
         };
         let path = |points: &[Point2<f64>]| {
