@@ -23,7 +23,7 @@ use geom_core::{
 use geom_index::curve::sort_by_hilbert;
 
 use crate::boolean::surface_inside;
-use crate::exact::orient;
+use crate::exact::{in_domain, orient};
 use crate::{Error, PrecisionModel, SidePoints, convex_hull, union_all};
 
 /// Shape of a buffer around outer corners.
@@ -129,12 +129,17 @@ pub trait Buffer<T: Float + ExactPredicates> {
         }
         let mut parts = Parts::default();
         self.add_to(&mut parts);
-        if distance <= T::zero() && parts.polygons.len() > 1 {
-            // Common sides are not limits of the surface.
-            parts.polygons = union_all(&parts.polygons, PrecisionModel::Floating)?.0;
+        let rings = parts.polygons.iter().flat_map(Polygon::rings);
+        let on_lines = parts.lines.iter().flatten().chain(&parts.points);
+        if !in_domain(rings.flat_map(|ring| ring.points()).chain(on_lines)) {
+            return Err(Error::OutsideDomain);
         }
         if distance == T::zero() {
             return union_all(&parts.polygons, PrecisionModel::Floating);
+        }
+        if distance < T::zero() && parts.polygons.len() > 1 {
+            // Common sides are not limits of the surface.
+            parts.polygons = union_all(&parts.polygons, PrecisionModel::Floating)?.0;
         }
         let mut outline = Outline::new(distance, style);
         for polygon in parts.polygons {
@@ -254,8 +259,20 @@ struct Side<T> {
     start: Point2<T>,
     end: Point2<T>,
     length: T,
-    /// From the side to the same one moved: to its right if the distance is positive.
+    /// Unit vector from the side to the same one moved: to its right if the distance is
+    /// positive.
+    away: Vector<T, 2>,
+    /// Same direction, with the length of the distance.
     shift: Vector<T, 2>,
+}
+
+/// Quarter turn to the left.
+fn turned<T: Float>(v: Vector<T, 2>) -> Vector<T, 2> {
+    Vector::new([-v.y(), v.x()])
+}
+
+fn cross<T: Float>(a: Vector<T, 2>, b: Vector<T, 2>) -> T {
+    a.x() * b.y() - a.y() * b.x()
 }
 
 impl<'a, T: Float + ExactPredicates> Outline<'a, T> {
@@ -271,7 +288,7 @@ impl<'a, T: Float + ExactPredicates> Outline<'a, T> {
         let mut directions = quarter;
         for i in 0..3 * usize::from(count) {
             let v = directions[i];
-            directions.push(Vector::new([-v.y(), v.x()]));
+            directions.push(turned(v));
         }
         Self {
             distance,
@@ -330,8 +347,9 @@ impl<'a, T: Float + ExactPredicates> Outline<'a, T> {
         }
         let mut rest = &points[..];
         while let Some(first) = rest.first() {
-            let count = self.close_points(rest);
-            if count >= 3 && self.style.cap == Cap::Round {
+            let is_round = self.style.cap == Cap::Round;
+            let count = if is_round { self.close_points(rest) } else { 1 };
+            if count >= 3 {
                 self.add_cluster(&rest[..count]);
                 rest = &rest[count..];
             } else {
@@ -387,8 +405,15 @@ impl<'a, T: Float + ExactPredicates> Outline<'a, T> {
         let mut start = 0;
         while start < sides {
             let most = far[start].max(1) - 1;
-            let close = self.close_points(&points[start..]).max(1) - 1;
-            let close = close.min(most);
+            // Clusters have round ends: the first and last sides stay out of them if the ends
+            // are square.
+            let is_square = !is_ring && self.style.cap == Cap::Square;
+            let close = if is_square && start == 0 {
+                0
+            } else {
+                let last = (start + most).min(sides - usize::from(is_square));
+                self.close_points(&points[start..=last.max(start)]).max(1) - 1
+            };
             let mut length = T::zero();
             let is_short = |side: &&[Point2<T>]| {
                 let along = side[1] - side[0];
@@ -557,14 +582,23 @@ impl<'a, T: Float + ExactPredicates> Outline<'a, T> {
         // Each side ends at the point of the same position.
         let previous = ring.iter().cycle().skip(ring.len().saturating_sub(1));
         let sides = previous.zip(ring).enumerate().map(|(i, (start, end))| {
-            let along = *end - *start;
+            // A quarter of the side: its length may be beyond the largest number.
+            let [a, b] = [start, end].map(|p| p.map(|x| x * T::from_f64(0.25)));
+            let along = b - a;
             let length = along.x().hypot(along.y());
             let unit = along / length;
+            let is_outside = self.distance > T::zero();
+            let away = if is_outside {
+                Vector::new([unit.y(), -unit.x()])
+            } else {
+                Vector::new([-unit.y(), unit.x()])
+            };
             let side = Side {
                 start: *start,
                 end: *end,
-                length,
-                shift: Vector::new([unit.y(), -unit.x()]) * self.distance,
+                length: length * T::from_f64(4.0),
+                away,
+                shift: away * self.distance.abs(),
             };
             (i, side)
         });
@@ -591,9 +625,9 @@ impl<'a, T: Float + ExactPredicates> Outline<'a, T> {
         path.push(Self::moved(end, shift));
         match cap {
             Cap::Flat => {}
-            Cap::Round => self.add_arc(path, end, shift, -shift),
+            Cap::Round => self.add_arc(path, end, side.away, -side.away),
             Cap::Square => {
-                let forward = Vector::new([-shift.y(), shift.x()]);
+                let forward = turned(shift);
                 path.extend([shift, -shift].map(|v| Self::moved(end, v + forward)));
             }
         }
@@ -610,18 +644,32 @@ impl<'a, T: Float + ExactPredicates> Outline<'a, T> {
         };
         let turn = orient(side.start, corner, next.end);
         let is_back = turn == Orientation::Collinear && u.dot(v) < T::zero();
-        // Where the sides moved meet, from the corner.
-        let cosine = (u / self.distance).dot(v / self.distance);
-        let meeting = (u + v) / (T::one() + cosine);
+        // The sides moved meet at `reach` from their ends: the distance times the tangent of half
+        // of the turn. Each formula is precise for half of the angles.
+        let (cosine, sine) = (side.away.dot(next.away), cross(side.away, next.away).abs());
+        let tangent = if cosine > T::zero() {
+            sine / (T::one() + cosine)
+        } else {
+            (T::one() - cosine) / sine
+        };
+        let reach = tangent * self.distance.abs();
+        let meeting = || {
+            let ahead = if turn == Orientation::CounterClockwise {
+                turned(u)
+            } else {
+                -turned(u)
+            };
+            Self::moved(corner, u + ahead * tangent)
+        };
         let [from, to] = [u, v].map(|shift| Self::moved(corner, shift));
         if turn == outer || is_back {
             path.push(from);
             match self.style.join {
-                Join::Round => self.add_arc(path, corner, u, v),
+                Join::Round => self.add_arc(path, corner, side.away, next.away),
                 Join::Miter { limit } => {
-                    let length = meeting.x().hypot(meeting.y());
-                    if length <= limit * self.distance.abs() {
-                        path.push(Self::moved(corner, meeting));
+                    // Infinite for sides that come back.
+                    if tangent.is_finite() && T::one().hypot(tangent) <= limit {
+                        path.push(meeting());
                     }
                 }
                 Join::Bevel => {}
@@ -634,9 +682,8 @@ impl<'a, T: Float + ExactPredicates> Outline<'a, T> {
             // in common is a kite, from the corner to this point. It is removed once. The
             // kites of the two ends of a side must be apart: a place in both of them would be
             // removed twice, but is only once too many times in the rectangles.
-            let reach = (meeting - u).x().hypot((meeting - u).y());
             if reach + reach <= side.length.min(next.length) {
-                path.push(Self::moved(corner, meeting));
+                path.push(meeting());
             } else {
                 path.extend([from, corner, to]);
             }
@@ -644,7 +691,7 @@ impl<'a, T: Float + ExactPredicates> Outline<'a, T> {
     }
 
     /// Adds the points of an arc, without its ends: the shortest one between two directions,
-    /// or half a turn on the outer side.
+    /// or half a turn on the outer side. Directions are unit vectors.
     fn add_arc(
         &self,
         path: &mut Vec<Point2<T>>,
@@ -662,9 +709,8 @@ impl<'a, T: Float + ExactPredicates> Outline<'a, T> {
         if first < T::zero() {
             first = first + full_turn;
         }
-        let left_of = |a: Vector<T, 2>, b: Vector<T, 2>| a.x() * b.y() - a.y() * b.x();
         // Half a turn may be negative, because of rounding.
-        let angle = left_of(from, to).atan2(from.dot(to)).abs();
+        let angle = cross(from, to).atan2(from.dot(to)).abs();
         // At most `count` each. More directions than needed, since the next test is enough.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let [first, steps] = [first, angle].map(|x| (x * per_radian).to_f64() as usize);
@@ -674,7 +720,7 @@ impl<'a, T: Float + ExactPredicates> Outline<'a, T> {
         path.extend(
             around
                 .take((steps + 3).min(count))
-                .filter(|w| left_of(from, **w) > T::zero() && left_of(**w, to) > T::zero())
+                .filter(|w| cross(from, **w) > T::zero() && cross(**w, to) > T::zero())
                 .map(|w| Self::moved(center, *w * radius)),
         );
         if !is_outside {
