@@ -151,8 +151,8 @@ impl<T: Copy, S> PlanarGraph<T, S> {
     /// counterclockwise. Empty if there is no such point.
     #[must_use]
     pub fn edges_from(&self, point: usize) -> &[HalfEdge] {
-        match (self.offsets.get(point), self.offsets.get(point + 1)) {
-            (Some(from), Some(to)) => &self.around[*from..*to],
+        match self.offsets.get(point..).unwrap_or_default() {
+            [from, to, ..] => &self.around[*from..*to],
             _ => &[],
         }
     }
@@ -260,6 +260,7 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(g.points().len(), 8);
+        assert!(g.edges_from(8).is_empty() && g.edges_from(usize::MAX).is_empty());
         let outline = |i: usize, is_forward: bool| -> Vec<_> {
             let h = HalfEdge(2 * i + usize::from(!is_forward));
             assert_eq!((h.edge(), h.is_forward()), (i, is_forward));

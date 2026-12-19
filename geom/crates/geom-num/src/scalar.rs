@@ -73,8 +73,8 @@ pub trait Real: Scalar + Div<Output = Self> {
 
     /// Point where the line through `a` and `b` crosses the one through `c` and `d`.
     ///
-    /// The error is a few ulps of the largest coordinate of `a` and `b`, even if the lines are
-    /// nearly parallel. The result has no meaning if they are exactly parallel, or if a
+    /// The error is a few ulps of the largest coordinate among `a`, `b` and the result, even if
+    /// the lines are nearly parallel. The result has no meaning if they are exactly parallel, or if a
     /// coordinate is outside the [domain](crate::orient2d) of `orient2d`.
     #[must_use]
     fn line_crossing(a: [Self; 2], b: [Self; 2], c: [Self; 2], d: [Self; 2]) -> [Self; 2];
