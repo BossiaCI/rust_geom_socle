@@ -9,7 +9,9 @@
 //! - [`Validate`]: OGC validity, with the kind and place of each problem.
 //! - [`hausdorff_distance`], [`frechet_distance`].
 //!
-//! Decisions use exact predicates: rounding only affects the coordinates of new points.
+//! Intersections, hulls, triangulations, clipping and validation decide with exact predicates:
+//! rounding only affects the coordinates of new points. Simplification and distances between
+//! lists compare rounded measures.
 //!
 //! This crate is `no_std`; the `std` feature (default) enables the standard library,
 //! the `libm` feature provides math functions without `std` (ADR-004).

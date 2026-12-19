@@ -6,15 +6,15 @@ use alloc::vec::Vec;
 use core::cmp::Ordering;
 
 use geom_core::num::{Float, Real};
-use geom_core::{
-    ClosestPoint, LineString, LinearRing, MultiLineString, MultiPolygon, Point, Polygon, Segment,
-};
+use geom_core::{LineString, LinearRing, MultiLineString, MultiPolygon, Point, Polygon, Vector};
 
 /// Removes points with little effect on the shape.
 ///
 /// The result is made of points of the original, first and last ones included. Each line and
 /// ring is simplified alone: results may cross themselves or each other. Holes reduced to
 /// fewer than three corners are removed, and so is a polygon whose outer ring is.
+///
+/// Distances and areas are rounded before they are compared with the limit.
 pub trait Simplify<T>: Sized {
     /// Douglas–Peucker: the original points stay within `tolerance` of the result. Best to
     /// keep the general position of lines.
@@ -44,10 +44,9 @@ fn douglas_peucker<T: Float, const N: usize>(points: &[Point<T, N>], tolerance: 
     // A list and not a recursion: the depth may reach the number of points.
     let mut parts = alloc::vec![(0, last)];
     while let Some((from, to)) = parts.pop() {
-        let line = Segment::new(points[from], points[to]);
         let mut farthest = (from, tolerance);
         for (i, p) in points.iter().enumerate().take(to).skip(from + 1) {
-            let distance = line.distance(*p).unwrap_or(T::one() / T::zero());
+            let distance = distance_to_segment([points[from], points[to]], *p);
             if distance > farthest.1 {
                 farthest = (i, distance);
             }
@@ -93,15 +92,80 @@ impl<T: Real> PartialEq for Corner<T> {
 
 impl<T: Real> Eq for Corner<T> {}
 
-fn triangle_area<T: Float, const N: usize>([a, b, c]: [Point<T, N>; 3]) -> T {
-    // In any dimension: |u|² |v|² − (u · v)² loses digits, hence the height of the triangle.
-    let (base, side) = (c - a, b - a);
-    let length = base.norm();
-    let Some(direction) = base.normalize() else {
-        return T::zero();
+/// Area of the parallelogram on two vectors. Exactly zero if they are parallel.
+fn parallelogram<T: Float, const N: usize>(u: Vector<T, N>, v: Vector<T, N>) -> T {
+    let pairs = (0..N).flat_map(|i| (0..i).map(move |j| (i, j)));
+    pairs.fold(T::zero(), |sum, (i, j)| {
+        sum.hypot(u[i] * v[j] - u[j] * v[i])
+    })
+}
+
+/// Distance, infinite if it is not a number.
+///
+/// Does not build the closest point: far from the origin, its rounding may be larger than the
+/// distance.
+fn distance_to_segment<T: Float, const N: usize>([a, b]: [Point<T, N>; 2], p: Point<T, N>) -> T {
+    let compute = |[a, b, p]: [Point<T, N>; 3]| {
+        // Divided by their largest coordinate, so that products do not overflow.
+        let reduced = |v: Vector<T, N>| {
+            let size = v.max_norm();
+            (if size > T::zero() { v / size } else { v }, size)
+        };
+        let ((line, _), from_a, from_b) = (reduced(b - a), p - a, p - b);
+        if reduced(from_a).0.dot(line) <= T::zero() {
+            return from_a.norm();
+        }
+        if reduced(from_b).0.dot(line) >= T::zero() {
+            return from_b.norm();
+        }
+        // From the closest end, to lose fewer digits.
+        let (from_a, from_b) = (reduced(from_a), reduced(from_b));
+        let (side, size) = if from_a.1 < from_b.1 { from_a } else { from_b };
+        parallelogram(line, side) / line.norm() * size
     };
-    let height = (side - direction * direction.dot(side)).norm();
-    length * height / (T::one() + T::one())
+    let mut distance = compute([a, b, p]);
+    if !distance.is_finite() {
+        // Differences overflow.
+        let four = T::one() + T::one() + T::one() + T::one();
+        distance = compute([a, b, p].map(|p| p.map(|x| x / four))) * four;
+    }
+    // Only a NaN is different from itself.
+    if distance.partial_cmp(&distance).is_none() {
+        return T::one() / T::zero();
+    }
+    distance
+}
+
+fn triangle_area<T: Float, const N: usize>(points: [Point<T, N>; 3]) -> T {
+    let half = T::one() / (T::one() + T::one());
+    // The two shortest sides, to lose fewer digits.
+    let shortest = |[a, b, c]: [Point<T, N>; 3]| {
+        let (ab, bc, ca) = (b - a, c - b, a - c);
+        let [x, y, z] = [ab, bc, ca].map(Vector::max_norm);
+        if x >= y && x >= z {
+            (bc, ca)
+        } else if y >= z {
+            (ca, ab)
+        } else {
+            (ab, bc)
+        }
+    };
+    let (u, v) = shortest(points);
+    let area = parallelogram(u, v) * half;
+    if area.is_finite() {
+        return area;
+    }
+    // Something overflows, but maybe not the area: each axis is divided by its size.
+    let sizes: [T; N] = core::array::from_fn(|i| {
+        let size = points.iter().fold(T::zero(), |m, p| m.max(p[i].abs()));
+        if size > T::zero() { size } else { T::one() }
+    });
+    let (u, v) = shortest(points.map(|p| Point::new(core::array::from_fn(|i| p[i] / sizes[i]))));
+    let pairs = (0..N).flat_map(|i| (0..i).map(move |j| (i, j)));
+    pairs.fold(T::zero(), |sum, (i, j)| {
+        let (small, large) = (sizes[i].min(sizes[j]), sizes[i].max(sizes[j]));
+        sum.hypot((u[i] * v[j] - u[j] * v[i]) * half * small * large)
+    })
 }
 
 fn visvalingam_whyatt<T: Float, const N: usize>(points: &[Point<T, N>], min_area: T) -> Vec<bool> {

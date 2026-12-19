@@ -8,8 +8,8 @@ use geom_algo::{
     convex_hull, frechet_distance, hausdorff_distance, segment_intersection, triangulate,
 };
 use geom_core::{
-    Aabb, Area, Geometry, GeometryCollection, IndexedMesh, LineString, LinearRing, MultiPoint,
-    MultiPolygon, Point, Point2, Polygon, Segment,
+    Aabb, Area, Contains, Geometry, GeometryCollection, IndexedMesh, LineString, LinearRing,
+    MultiLineString, MultiPoint, MultiPolygon, Point, Point2, Polygon, Segment,
 };
 
 const NAN: f64 = f64::NAN;
@@ -456,4 +456,107 @@ fn clipping_where_holes_separate_the_parts() {
             .iter()
             .all(|p| p.holes().is_empty() && (p.area() - 23.25).abs() < 1e-12)
     );
+}
+
+#[test]
+fn clipping_decides_exactly() {
+    let segment = |a, b| line(&[a, b]);
+    // Enters just before its end: the rounded position along the segment is 1.
+    let tiny = 2.0_f64.powi(-54);
+    let unit = rect([0.0, -1.0], [1.0, 1.0]);
+    for ends in [[[-1.0, 0.0], [tiny, 0.0]], [[tiny, 0.0], [-1.0, 0.0]]] {
+        let parts = line(&ends).clip_by_rect(&unit).unwrap().0;
+        let expected = ends.map(|[x, y]| [x.max(0.0), y]);
+        assert_eq!(parts, [line(&expected)]);
+    }
+    // Through a corner: exactly there, or nothing if it only touches it.
+    let corner = segment([0.0, -5.0], [3.0, -2.0]).clip_by_rect(&rect([1.0, -4.0], [4.0, 0.0]));
+    assert_eq!(corner.unwrap().0, [segment([1.0, -4.0], [3.0, -2.0])]);
+    let touching = segment([0.0, 1.0], [2.0, 3.0]).clip_by_rect(&rect([0.5, 0.0], [1.0, 2.0]));
+    assert_eq!(touching.unwrap().0, [segment([0.5, 1.5], [1.0, 2.0])]);
+    let outside = segment([0.0, 1.0], [2.0, 3.0]).clip_by_rect(&rect([1.0, 0.0], [3.0, 2.0]));
+    assert_eq!(outside.unwrap().0, []);
+    // Lines on a side of the box are in it.
+    let side = segment([-5.0, 1.0], [5.0, 1.0]).clip_by_rect(&unit);
+    assert_eq!(side.unwrap().0, [segment([0.0, 1.0], [1.0, 1.0])]);
+}
+
+#[test]
+fn clipping_at_the_limits_of_the_domain() {
+    // Differences overflow.
+    let m = 2.0_f32.powi(127);
+    let half = Aabb::from_corners(Point::new([0.0, -1.0]), Point::new([m, 5.0]));
+    let points = |list: &[[f32; 2]]| list.iter().copied().map(Point::new).collect::<Vec<_>>();
+    let triangle = LinearRing::from_open(points(&[[-m, 0.0], [m, 2.0], [-m, 4.0]])).unwrap();
+    let parts = Polygon::new(triangle, vec![]).clip_by_rect(&half).unwrap();
+    let mut corners = parts.0[0].exterior().unwrap().points()[1..].to_vec();
+    corners.sort_by(|a, b| a.as_array().partial_cmp(b.as_array()).unwrap());
+    assert_eq!(corners, points(&[[0.0, 1.0], [0.0, 3.0], [m, 2.0]]));
+    let across = LineString::new(points(&[[-m, 1.0], [m, 1.0]])).unwrap();
+    let parts = across.clip_by_rect(&half).unwrap().0;
+    assert_eq!(parts[0].points(), points(&[[0.0, 1.0], [m, 1.0]]));
+
+    // A crossing too small for the predicates, which the next side removes.
+    let m = 2.0_f64.powi(-485);
+    let triangle = polygon(&[ring(&[[-1.0, -m], [3.0, 2.0 * m], [-1.0, 3.0 * m]])]);
+    let parts = triangle
+        .clip_by_rect(&rect([0.0, 0.0], [4.0, 4.0 * m]))
+        .unwrap();
+    assert_eq!(parts.0.len(), 1);
+    assert_eq!(parts.validate(), vec![]);
+    assert!(parts.0[0].covers(&pt(1.0, m)));
+
+    // The box is checked even if there is nothing to clip.
+    let huge = rect([0.0, 0.0], [1e200, 1.0]);
+    assert_eq!(MultiLineString::<f64>(vec![]).clip_by_rect(&huge), None);
+    assert_eq!(MultiPolygon::<f64>(vec![]).clip_by_rect(&huge), None);
+    assert_eq!(GeometryCollection::<f64>(vec![]).clip_by_rect(&huge), None);
+}
+
+#[test]
+fn crossings_stay_in_both_boxes() {
+    let (m, big) = (f32::from_bits(1), f32::MAX);
+    let segment = |a, b| Segment::new(Point::new(a), Point::new(b));
+    let crossing = segment_intersection(
+        &segment([m, -big], [m, big]),
+        &segment([0.0, 0.0], [2.0 * m, 0.0]),
+    );
+    let expected = SegmentIntersection::Crossing(Point::new([m, 0.0]));
+    assert_eq!(crossing, Some(expected));
+}
+
+#[test]
+fn simplification_measures_precisely() {
+    let keeps = |points: [[f64; 2]; 3], simple: LineString<f64>| simple == line(&points);
+    // 0.63 away, but the closest point is rounded to the point itself.
+    let m = 1e16;
+    let far = [[m, m], [m, m + 2.0], [m + 10.0, m + 30.0]];
+    assert!(keeps(far, line(&far).simplify(0.5)));
+    assert!(!keeps(far, line(&far).simplify(0.7)));
+    // An area of exactly 1.5.
+    let corner = [[0.0, 0.0], [1.0, 1.0], [1.0, 4.0]];
+    assert!(keeps(corner, line(&corner).simplify_by_area(1.5)));
+    assert!(!keeps(corner, line(&corner).simplify_by_area(1.6)));
+    let aligned = [[0.0, 0.0], [1e8, 1e8], [2e8, 2e8]];
+    assert!(!keeps(aligned, line(&aligned).simplify_by_area(1e-9)));
+    assert!(!keeps(aligned, line(&aligned).simplify(0.0)));
+    // Differences or products overflow.
+    let wide = [[-1e308, 0.0], [0.0, 1.0], [1e308, 0.0]];
+    assert!(keeps(wide, line(&wide).simplify_by_area(1.0)));
+    assert!(!keeps(wide, line(&wide).simplify_by_area(1.5e308)));
+    assert!(keeps(wide, line(&wide).simplify(0.9)));
+    assert!(!keeps(wide, line(&wide).simplify(1.1)));
+    let aligned = [[-1e308, -1e308], [0.0, 0.0], [1e308, 1e308]];
+    assert!(!keeps(aligned, line(&aligned).simplify_by_area(1.0)));
+    assert!(!keeps(aligned, line(&aligned).simplify(1.0)));
+    let tiny = [[0.0, 0.0], [1e-200, 1e-200], [2e-200, 0.0]];
+    assert!(keeps(tiny, line(&tiny).simplify(0.9e-200)));
+    assert!(!keeps(tiny, line(&tiny).simplify(1.1e-200)));
+    // In space.
+    let points = [[0.0, 0.0, 0.0], [1.0, 2.0, 2.0], [2.0, 0.0, 0.0]].map(Point::new);
+    let space = LineString::new(points.to_vec()).unwrap();
+    assert_eq!(space.simplify(2.8), space);
+    assert_eq!(space.simplify(2.9).points().len(), 2);
+    assert_eq!(space.simplify_by_area(2.8), space);
+    assert_eq!(space.simplify_by_area(2.9).points().len(), 2);
 }

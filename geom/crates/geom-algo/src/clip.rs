@@ -3,7 +3,7 @@
 
 use alloc::vec::Vec;
 
-use geom_core::num::{ExactPredicates, Orientation, Real};
+use geom_core::num::{ExactPredicates, Orientation, Predicate, Real};
 use geom_core::{
     Aabb, BoundingBox, Contains, Geometry, GeometryCollection, LineString, LinearRing, Location,
     MultiLineString, MultiPoint, MultiPolygon, Point2, Polygon, Segment, Vector, Vector2,
@@ -21,8 +21,12 @@ pub trait ClipByRect<T> {
     /// [`orient2d`](geom_core::num::orient2d).
     ///
     /// New points are exactly on the sides of the box, and their other coordinate is rounded.
-    /// Both polygons on either side of a common line get the same new points. Parts that only
-    /// touch the box are left out, except for points.
+    /// Both polygons on either side of a common line get the same new points, and so do both
+    /// boxes on either side of a common side.
+    ///
+    /// Sides belong to the box: points and parts of lines on them are kept, in both boxes if
+    /// they share the side. Lines that only touch the box at a point, and polygons that only
+    /// touch it, are left out.
     #[must_use]
     fn clip_by_rect(&self, rect: &Aabb<T>) -> Option<Self::Output>;
 }
@@ -33,48 +37,92 @@ fn is_supported<T: ExactPredicates>(rect: &Aabb<T>) -> bool {
 
 // --- Lines --------------------------------------------------------------------------------
 
-/// Part of a segment inside a box, with whether each end is an end of the segment
-/// (Liang–Barsky).
-fn clip_segment<T: Real>(s: &Segment<T>, rect: &Aabb<T>) -> Option<(Segment<T>, [bool; 2])> {
-    let mut ends = [(T::zero(), s.start), (T::one(), s.end)];
-    let mut is_original = [true; 2];
+/// Part of a segment inside a box, with whether each end is an end of the segment.
+fn clip_segment<T: Real + ExactPredicates>(
+    s: &Segment<T>,
+    rect: &Aabb<T>,
+) -> Option<(Segment<T>, [bool; 2])> {
+    if !has_part_inside(s, rect) {
+        return None;
+    }
+    let (start, end) = (entry(s, rect), entry(&Segment::new(s.end, s.start), rect));
+    let part = Segment::new(start.unwrap_or(s.start), end.unwrap_or(s.end));
+    // The ends may be rounded to the same point.
+    (part.start != part.end).then_some((part, [start.is_none(), end.is_none()]))
+}
+
+/// Whether more than one point of a segment is in the box. Exact.
+fn has_part_inside<T: Real + ExactPredicates>(s: &Segment<T>, rect: &Aabb<T>) -> bool {
+    let (a, b) = (s.start, s.end);
+    if rect.covers(&a) && rect.covers(&b) {
+        return a != b;
+    }
+    let mut is_parallel = false;
     for axis in 0..2 {
-        let (a, b) = (s.start[axis], s.end[axis]);
-        for (limit, is_min) in [(rect.min()[axis], true), (rect.max()[axis], false)] {
-            let is_out = |x: T| if is_min { x < limit } else { x > limit };
-            match (is_out(a), is_out(b)) {
-                (true, true) => return None,
-                (false, false) => {}
-                (start_is_out, _) => {
-                    let t = (limit - a) / (b - a);
-                    let (end, is_closer) = if start_is_out {
-                        (0, t > ends[0].0)
-                    } else {
-                        (1, t < ends[1].0)
-                    };
-                    if is_closer {
-                        ends[end] = (t, cross(s, axis, limit));
-                        is_original[end] = false;
-                    }
-                }
+        let from = a[axis].min(b[axis]).max(rect.min()[axis]);
+        let to = a[axis].max(b[axis]).min(rect.max()[axis]);
+        let is_constant = a[axis] == b[axis];
+        if from > to || (from == to && !is_constant) {
+            return false;
+        }
+        is_parallel |= is_constant;
+    }
+    // Any other line goes through the inside if it has corners on both sides.
+    let sides = rect.corners().map(|corner| orient(a, b, corner));
+    is_parallel
+        || (sides.contains(&Orientation::Clockwise)
+            && sides.contains(&Orientation::CounterClockwise))
+}
+
+/// Point where a segment with a part inside the box enters it, or `None` if it starts inside.
+fn entry<T: Real + ExactPredicates>(s: &Segment<T>, rect: &Aabb<T>) -> Option<Point2<T>> {
+    let limit = |axis: usize| {
+        let (x, min, max) = (s.start[axis], rect.min()[axis], rect.max()[axis]);
+        (x < min).then_some(min).or((x > max).then_some(max))
+    };
+    let (axis, limit) = match (limit(0), limit(1)) {
+        (None, None) => return None,
+        (Some(x), None) => (0, x),
+        (None, Some(y)) => (1, y),
+        (Some(x), Some(y)) => {
+            // The last line reached, hence the side of their common point.
+            let corner = Point2::new([x, y]);
+            let is_rising = (s.start.x() < s.end.x()) == (s.start.y() < s.end.y());
+            match orient(s.start, s.end, corner) {
+                Orientation::Collinear => return Some(corner),
+                side if (side == Orientation::CounterClockwise) == is_rising => (1, y),
+                _ => (0, x),
             }
         }
-    }
-    let [(from, start), (to, end)] = ends;
-    (from < to && start != end).then_some((Segment::new(start, end), is_original))
+    };
+    let mut p = cross(s, axis, limit);
+    let other = 1 - axis;
+    p[other] = p[other].max(rect.min()[other]).min(rect.max()[other]);
+    Some(p)
 }
 
 /// Point where a segment crosses a line parallel to an axis. Does not depend on the direction
-/// of the segment.
-fn cross<T: Real>(s: &Segment<T>, axis: usize, limit: T) -> Point2<T> {
+/// of the segment. In the domain of `orient2d`, like the segment.
+fn cross<T: Real + ExactPredicates>(s: &Segment<T>, axis: usize, limit: T) -> Point2<T> {
     let is_forward = by_position(&s.start, &s.end).is_le();
     let (a, b) = if is_forward {
         (s.start, s.end)
     } else {
         (s.end, s.start)
     };
-    let mut p = a.lerp(b, (limit - a[axis]) / (b[axis] - a[axis]));
+    let mut length = b[axis] - a[axis];
+    let mut part = limit - a[axis];
+    if !length.is_finite() {
+        // Halves first: the difference of two huge coordinates overflows.
+        let two = T::one() + T::one();
+        length = b[axis] / two - a[axis] / two;
+        part = limit / two - a[axis] / two;
+    }
+    let mut p = a.lerp(b, part / length);
     let other = 1 - axis;
+    if !p[other].is_in_domain(Predicate::Orient2d) {
+        p[other] = T::zero(); // Too small.
+    }
     p[other] = p[other]
         .max(a[other].min(b[other]))
         .min(a[other].max(b[other]));
@@ -118,6 +166,9 @@ impl<T: Real + ExactPredicates> ClipByRect<T> for MultiLineString<T> {
     type Output = Self;
 
     fn clip_by_rect(&self, rect: &Aabb<T>) -> Option<Self> {
+        if !is_supported(rect) {
+            return None;
+        }
         let mut lines = Vec::new();
         for line in &self.0 {
             lines.extend(line.clip_by_rect(rect)?.0);
@@ -128,8 +179,52 @@ impl<T: Real + ExactPredicates> ClipByRect<T> for MultiLineString<T> {
 
 // --- Polygons -----------------------------------------------------------------------------
 
+/// Point of a path, and the side that starts there.
+#[derive(Clone, Copy)]
+struct Vertex<T> {
+    point: Point2<T>,
+    /// Side of the original polygon that contains this one. Every crossing is computed from
+    /// it, and not from ends already rounded. `None` for sides made along the box.
+    source: Option<Segment<T>>,
+}
+
 /// Closed path, the first point not repeated.
-type Path<T> = Vec<Point2<T>>;
+type Path<T> = Vec<Vertex<T>>;
+
+fn to_ring<T: Real>(path: &Path<T>) -> Option<LinearRing<T>> {
+    LinearRing::from_open(path.iter().map(|v| v.point).collect()).ok()
+}
+
+/// Removes repeated points.
+fn clean<T: Real>(path: &mut Path<T>) {
+    path.dedup_by(|v, before| {
+        let is_same = v.point == before.point;
+        if is_same {
+            before.source = v.source;
+        }
+        is_same
+    });
+    if path.first().map(|v| v.point) == path.last().map(|v| v.point) {
+        path.pop();
+    }
+}
+
+/// Adds to each point the side that it starts, in a ring before points were added to it.
+fn with_sources<T: Real>(ring: &[Point2<T>], original: &[Point2<T>]) -> Path<T> {
+    let mut sides = original.iter().zip(original.iter().cycle().skip(1));
+    let mut source = None;
+    let mut starts = original.iter().peekable();
+    let vertex = |point: &Point2<T>| {
+        if starts.next_if_eq(&point).is_some() {
+            source = sides.next().map(|(a, b)| Segment::new(*a, *b));
+        }
+        Vertex {
+            point: *point,
+            source,
+        }
+    };
+    ring.iter().map(vertex).collect()
+}
 
 /// Polygon as an outer ring, counterclockwise, and holes, clockwise.
 struct Piece<T> {
@@ -143,9 +238,21 @@ struct Side<T> {
     axis: usize,
     limit: T,
     keeps_larger: bool,
+    /// Limits along the side, if they are already applied.
+    range: Option<(T, T)>,
 }
 
-impl<T: Real> Side<T> {
+impl<T: Real + ExactPredicates> Side<T> {
+    /// Point where the side of a path that starts at `v` and ends at `end` crosses this one.
+    fn cross(&self, v: &Vertex<T>, end: Point2<T>) -> Point2<T> {
+        let source = v.source.unwrap_or(Segment::new(v.point, end));
+        let mut p = cross(&source, self.axis, self.limit);
+        if let Some((min, max)) = self.range {
+            p[1 - self.axis] = p[1 - self.axis].max(min).min(max);
+        }
+        p
+    }
+
     fn has_inside(&self, p: &Point2<T>) -> bool {
         // A point on the line is outside: no special case is left.
         if self.keeps_larger {
@@ -198,8 +305,11 @@ impl<T: Real + ExactPredicates> ClipByRect<T> for Polygon<T> {
             points.pop();
             points
         };
-        let mut paths: Vec<Path<T>> = oriented.rings().iter().map(path).collect();
-        split_where_rings_touch(&mut paths);
+        let originals: Vec<_> = oriented.rings().iter().map(path).collect();
+        let mut rings = originals.clone();
+        split_where_rings_touch(&mut rings);
+        let rings = rings.iter().zip(&originals);
+        let mut paths: Vec<Path<T>> = rings.map(|(r, o)| with_sources(r, o)).collect();
         let exterior = paths.remove(0); // The box exists, hence the ring.
         let mut pieces = alloc::vec![Piece {
             exterior,
@@ -211,6 +321,7 @@ impl<T: Real + ExactPredicates> ClipByRect<T> for Polygon<T> {
                     axis,
                     limit,
                     keeps_larger,
+                    range: (axis == 1).then_some((rect.min().x(), rect.max().x())),
                 };
                 pieces = pieces
                     .into_iter()
@@ -219,10 +330,9 @@ impl<T: Real + ExactPredicates> ClipByRect<T> for Polygon<T> {
             }
         }
         let polygon = |piece: Piece<T>| {
-            let ring = |path| LinearRing::from_open(path).ok();
             Some(Polygon::new(
-                ring(piece.exterior)?,
-                piece.holes.into_iter().filter_map(ring).collect(),
+                to_ring(&piece.exterior)?,
+                piece.holes.iter().filter_map(to_ring).collect(),
             ))
         };
         Some(MultiPolygon(
@@ -233,7 +343,7 @@ impl<T: Real + ExactPredicates> ClipByRect<T> for Polygon<T> {
 
 /// Part of a path inside, from the point where it enters to the point where it leaves.
 struct Chain<T> {
-    points: Vec<Point2<T>>,
+    points: Vec<Vertex<T>>,
 }
 
 /// Clips by one side, as in Sutherland–Hodgman. Instead of following the side from one part to
@@ -242,7 +352,7 @@ struct Chain<T> {
 fn clip_piece<T: Real + ExactPredicates>(piece: Piece<T>, side: &Side<T>) -> Vec<Piece<T>> {
     let mut chains = Vec::new();
     let mut keep_or_cut = |path: Path<T>| {
-        let inside = path.iter().filter(|p| side.has_inside(p)).count();
+        let inside = path.iter().filter(|v| side.has_inside(&v.point)).count();
         if inside == path.len() {
             return Some(path);
         }
@@ -264,13 +374,12 @@ fn clip_piece<T: Real + ExactPredicates>(piece: Piece<T>, side: &Side<T>) -> Vec
     paths.extend(holes.into_iter().filter(|hole| hole.len() >= 3));
     let (mut pieces, mut holes) = (Vec::new(), Vec::new());
     for path in separate(paths) {
-        let orientation = LinearRing::from_open(path.clone()).map(|ring| ring.orientation());
-        match orientation {
-            Ok(Some(Orientation::CounterClockwise)) => pieces.push(Piece {
+        match to_ring(&path).and_then(|ring| ring.orientation()) {
+            Some(Orientation::CounterClockwise) => pieces.push(Piece {
                 exterior: path,
                 holes: Vec::new(),
             }),
-            Ok(Some(Orientation::Clockwise)) => holes.push(path),
+            Some(Orientation::Clockwise) => holes.push(path),
             _ => {} // Flat.
         }
     }
@@ -294,10 +403,11 @@ fn clip_piece<T: Real + ExactPredicates>(piece: Piece<T>, side: &Side<T>) -> Vec
 /// The surface is on the left of the paths, which do not cross but may touch: once cut, a
 /// hole that touched the outer ring becomes a part of it.
 fn separate<T: Real + ExactPredicates>(paths: Vec<Path<T>>) -> Vec<Path<T>> {
-    let (mut points, mut next) = (Vec::new(), Vec::new());
+    let (mut points, mut sources, mut next) = (Vec::new(), Vec::new(), Vec::new());
     for path in &paths {
         let first = points.len();
-        points.extend_from_slice(path);
+        points.extend(path.iter().map(|v| v.point));
+        sources.extend(path.iter().map(|v| v.source));
         next.extend(first + 1..=points.len());
         if let Some(last) = next.last_mut() {
             *last = first;
@@ -346,7 +456,12 @@ fn separate<T: Real + ExactPredicates>(paths: Vec<Path<T>>) -> Vec<Path<T>> {
         path.iter().for_each(|j| places[names[*j]] = None);
         loops.push(path);
     }
-    let path = |path: Vec<usize>| path.into_iter().map(|i| points[i]).collect();
+    let vertex = |i: usize| Vertex {
+        point: points[i],
+        // The side that arrives at the following point.
+        source: sources[previous[following[i]]],
+    };
+    let path = |path: Vec<usize>| path.into_iter().map(vertex).collect();
     loops.into_iter().map(path).collect()
 }
 
@@ -391,35 +506,40 @@ fn is_in_second_half<T: Real>(center: &Point2<T>, p: &Point2<T>) -> bool {
 }
 
 fn is_around<T: Real + ExactPredicates>(exterior: &Path<T>, hole: &Path<T>) -> bool {
-    let Ok(ring) = LinearRing::from_open(exterior.clone()) else {
+    let Some(ring) = to_ring(exterior) else {
         return false;
     };
-    let mut locations = hole.iter().filter_map(|p| ring.locate(p));
+    let mut locations = hole.iter().filter_map(|v| ring.locate(&v.point));
     locations.find(|l| *l != Location::Boundary) == Some(Location::Inside)
 }
 
 /// Cuts a path that is partly inside into chains.
-fn cut<T: Real>(path: &[Point2<T>], side: &Side<T>, chains: &mut Vec<Chain<T>>) {
+fn cut<T: Real + ExactPredicates>(path: &Path<T>, side: &Side<T>, chains: &mut Vec<Chain<T>>) {
+    let is_inside = |v: &Vertex<T>| side.has_inside(&v.point);
     // Starts outside, so that no chain is cut in two.
-    let start = path.iter().position(|p| !side.has_inside(p)).unwrap_or(0);
-    let points = path[start..].iter().chain(&path[..=start]);
-    let mut previous: Option<Point2<T>> = None;
+    let start = path.iter().position(|v| !is_inside(v)).unwrap_or(0);
+    let vertices = || path[start..].iter().chain(&path[..=start]);
     let mut chain = Vec::new();
-    for &p in points {
-        if let Some(before) = previous {
-            let was_inside = side.has_inside(&before);
-            if was_inside != side.has_inside(&p) {
-                chain.push(cross(&Segment::new(before, p), side.axis, side.limit));
-            }
-            if side.has_inside(&p) {
-                chain.push(p);
-            } else if was_inside {
+    for (before, v) in vertices().zip(vertices().skip(1)) {
+        match (is_inside(before), is_inside(v)) {
+            (false, true) => chain.push(Vertex {
+                point: side.cross(before, v.point),
+                source: before.source,
+            }),
+            (true, false) => {
+                chain.push(Vertex {
+                    point: side.cross(before, v.point),
+                    source: None,
+                });
                 chains.push(Chain {
                     points: core::mem::take(&mut chain),
                 });
             }
+            _ => {}
         }
-        previous = Some(p);
+        if is_inside(v) {
+            chain.push(*v);
+        }
     }
 }
 
@@ -428,9 +548,9 @@ fn cut<T: Real>(path: &[Point2<T>], side: &Side<T>, chains: &mut Vec<Chain<T>>) 
 /// With the inside of the polygon on the left of its outline, the points met along the side
 /// are in turn an entry and an exit, and the side is inside the polygon between them. The
 /// exit at each rank is thus followed by the entry at the same rank.
-fn join<T: Real>(chains: Vec<Chain<T>>, side: &Side<T>) -> Vec<Path<T>> {
-    let sorted = |end: fn(&Chain<T>) -> Option<&Point2<T>>| {
-        let position = |i: &usize| end(&chains[*i]).map(|p| side.position(p));
+fn join<T: Real + ExactPredicates>(chains: Vec<Chain<T>>, side: &Side<T>) -> Vec<Path<T>> {
+    let sorted = |end: fn(&Chain<T>) -> Option<&Vertex<T>>| {
+        let position = |i: &usize| end(&chains[*i]).map(|v| side.position(&v.point));
         let mut order: Vec<usize> = (0..chains.len()).collect();
         order.sort_by(|a, b| {
             position(a)
@@ -453,10 +573,7 @@ fn join<T: Real>(chains: Vec<Chain<T>>, side: &Side<T>) -> Vec<Path<T>> {
             path.extend(chain.points);
             i = following[i];
         }
-        path.dedup();
-        if path.first() == path.last() {
-            path.pop();
-        }
+        clean(&mut path);
         if path.len() >= 3 {
             paths.push(path);
         }
@@ -468,6 +585,9 @@ impl<T: Real + ExactPredicates> ClipByRect<T> for MultiPolygon<T> {
     type Output = Self;
 
     fn clip_by_rect(&self, rect: &Aabb<T>) -> Option<Self> {
+        if !is_supported(rect) {
+            return None;
+        }
         let mut polygons = Vec::new();
         for polygon in &self.0 {
             polygons.extend(polygon.clip_by_rect(rect)?.0);
@@ -496,6 +616,9 @@ impl<T: Real + ExactPredicates> ClipByRect<T> for GeometryCollection<T> {
     type Output = Self;
 
     fn clip_by_rect(&self, rect: &Aabb<T>) -> Option<Self> {
+        if !is_supported(rect) {
+            return None;
+        }
         self.0
             .iter()
             .map(|g| g.clip_by_rect(rect))
