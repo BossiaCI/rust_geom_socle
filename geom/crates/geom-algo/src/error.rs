@@ -19,6 +19,10 @@ pub enum Error {
     TooManyPasses,
     /// A collection has lines and polygons.
     MixedCollection,
+    /// An edge refers to a point that does not exist.
+    InvalidIndex,
+    /// Two imposed edges cross.
+    CrossingEdges,
 }
 
 impl fmt::Display for Error {
@@ -30,6 +34,8 @@ impl fmt::Display for Error {
             Self::InvalidScale => "the scale of the grid is not a usable positive number",
             Self::TooManyPasses => "rounding always creates new crossings",
             Self::MixedCollection => "a collection has lines and polygons",
+            Self::InvalidIndex => "an edge refers to a point that does not exist",
+            Self::CrossingEdges => "two edges cross",
         })
     }
 }
