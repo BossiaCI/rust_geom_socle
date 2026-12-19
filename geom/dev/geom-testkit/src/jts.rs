@@ -3,6 +3,7 @@
 //!
 //! The files are not in the repository (ADR-010). To download them: `scripts/fetch-data jts`.
 
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::{env, fs};
 
@@ -28,19 +29,13 @@ pub fn cases(files: &[&str], operation: &str) -> Option<Vec<Case>> {
     );
     let folder = cache.join("jts");
     let is_required = env::var_os("GEOM_REQUIRE_DATA").is_some();
-    if !folder.is_dir() {
-        assert!(!is_required, "no data in {}", folder.display());
-        return None;
-    }
     let mut cases = Vec::new();
     for file in files {
-        let path = folder.join(file);
-        if !path.exists() {
+        let text = match fs::read_to_string(folder.join(file)) {
             // The download may have stopped before the end.
-            assert!(!is_required, "no file {}", path.display());
-            return None;
-        }
-        let text = fs::read_to_string(path).expect("a file of the suite");
+            Err(e) if e.kind() == ErrorKind::NotFound && !is_required => return None,
+            result => result.expect("a file of the suite"),
+        };
         let document = roxmltree::Document::parse(&text).expect("valid XML");
         for case in document
             .descendants()
