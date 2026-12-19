@@ -103,11 +103,9 @@ fn crossing<T: Real>(s: &Segment<T>, t: &Segment<T>, common: &Aabb<T>) -> Point2
     // Nearly parallel segments: the rounding may be large, or the divisor zero.
     let clamp = |i: usize| {
         let (min, max) = (common.min()[i], common.max()[i]);
-        if p[i].is_finite() {
-            p[i].max(min).min(max)
-        } else {
-            origin[i]
-        }
+        // The center may be rounded outside too.
+        let x = if p[i].is_finite() { p[i] } else { origin[i] };
+        x.max(min).min(max)
     };
     Point::new([clamp(0), clamp(1)])
 }

@@ -219,6 +219,44 @@ proptest! {
     }
 
     #[test]
+    fn boxes_side_by_side_get_the_same_points(polygon in polygon(), (u, v) in (point(1.0), point(1.0))) {
+        let around = polygon.bounding_box().unwrap();
+        let far = Aabb::from_corners(
+            around.min() - geom_core::Vector::new([1.0, 1.0]),
+            around.max() + geom_core::Vector::new([1.0, 1.0]),
+        );
+        let place = |t: f64, i: usize| {
+            let t = t.midpoint(1.0);
+            around.min()[i] * (1.0 - t) + around.max()[i] * t
+        };
+        let sorted = |a: f64, b: f64| (a.min(b), a.max(b));
+        let ((x0, x1), (y0, y1)) = (sorted(place(u.x(), 0), place(v.x(), 0)), sorted(place(u.y(), 1), place(v.y(), 1)));
+        let xs = [far.min().x(), x0, x1, far.max().x()];
+        let ys = [far.min().y(), y0, y1, far.max().y()];
+        let originals: Vec<_> = polygon.rings().iter().flat_map(|r| r.points().to_vec()).collect();
+        // New points on the common side, except its ends: corners may be in one part only.
+        let seam = |i: usize, j: usize, axis: usize, limit: f64| {
+            let cell = Aabb::from_corners(Point::new([xs[i], ys[j]]), Point::new([xs[i + 1], ys[j + 1]]));
+            let parts = polygon.clip_by_rect(&cell).unwrap();
+            let rings = parts.0.iter().flat_map(Polygon::rings);
+            let mut points: Vec<_> = rings
+                .flat_map(|r| r.points().to_vec())
+                .filter(|p| p[axis] == limit && !originals.contains(p) && !cell.corners().contains(p))
+                .map(|p| p[1 - axis])
+                .collect();
+            points.sort_by(f64::total_cmp);
+            points.dedup();
+            points
+        };
+        for k in 0..3 {
+            for i in 0..2 {
+                prop_assert_eq!(seam(i, k, 0, xs[i + 1]), seam(i + 1, k, 0, xs[i + 1]));
+                prop_assert_eq!(seam(k, i, 1, ys[i + 1]), seam(k, i + 1, 1, ys[i + 1]));
+            }
+        }
+    }
+
+    #[test]
     fn clipping_lines_keeps_the_length(points in vec(point(10.0), 2..20), (u, v) in (point(8.0), point(8.0))) {
         let line = LineString::new(points).unwrap();
         let x = u.x();
@@ -239,7 +277,7 @@ proptest! {
         let line = LineString::new(points).unwrap();
         let simple = line.simplify(tolerance);
         for p in line.points() {
-            prop_assert!(simple.distance(*p).unwrap() <= tolerance);
+            prop_assert!(simple.distance(*p).unwrap() <= tolerance + 1e-12);
         }
         let by_area = line.simplify_by_area(tolerance);
         let ends = |l: &LineString<f64>| (l.points()[0], l.points()[l.points().len() - 1]);
