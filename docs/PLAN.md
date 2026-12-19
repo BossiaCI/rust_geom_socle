@@ -262,7 +262,7 @@ Ce jalon a été avancé : il était en phases 8 et 9 dans la feuille de route (
 | `nearest`, k-d tree | 0,18 µs | 0,54 µs | ×3,0 | 1,07 µs |
 
 - Performance : au pire 1,15 fois le temps de `rstar` (`query_aabb` sur 10⁵ points), et moins que lui sur 10⁷ points, au chargement et à l'insertion. **Critère atteint.**
-- Croissance : **le seuil de ×2 n'est pas atteint** (`rstar` : ×2,4 à ×3,4). La cause est le cache du processeur, et non l'algorithme : avec des requêtes groupées dans une zone de 10 000 points, le temps est le même sur 10⁵ et 10⁷ points.
+- Croissance : **le seuil de ×2 n'est pas atteint** (`rstar` : ×2,4 à ×3,4). Avec des requêtes groupées dans une zone de 10 000 points, le temps est le même sur 10⁵ et 10⁷ points. Le cache du processeur est donc une explication probable, mais non démontrée : ces requêtes visitent aussi moins de nœuds différents.
 - Oracle : 10⁴ cas aléatoires par dimension (1, 2, 3 et 5) dans la CI, identiques à la recherche linéaire.
 - Fuzzing : 1 heure par format sans panique (WKT : 209 millions d'essais, WKB : 258 millions, GeoJSON : 272 millions). **Critère atteint.**
 

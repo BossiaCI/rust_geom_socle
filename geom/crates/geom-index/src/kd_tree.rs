@@ -191,7 +191,9 @@ impl<T: Real, V, const N: usize> SpatialIndex<T, N> for KdTree<T, V, N> {
         let reach = geom_core::Vector::new([margin; N]);
         let window = Aabb::from_corners(center - reach, center + reach);
         let radius = Radius::new(radius);
-        Search::new(&self.items, window, move |p| {
+        // Corners in the wrong order would give a window around everything.
+        let items = radius.map_or(&[][..], |_| &self.items);
+        Search::new(items, window, move |p| {
             let gaps = (0..N).map(|i| p[i] - center[i]);
             radius.is_some_and(|radius| radius.reaches(gaps))
         })

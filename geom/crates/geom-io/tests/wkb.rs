@@ -37,13 +37,17 @@ fn known_bytes() {
     // ST_AsEWKB('POINT(1 2 3)'), then ST_AsBinary of the same.
     let three = "0000000000000840";
     let four = "0000000000001040";
-    for (hex, expected) in [
-        (format!("01 01000080 {ONE} {TWO} {three}"), &z),
-        (format!("01 E9030000 {ONE} {TWO} {three}"), &z),
-        (format!("01 010000C0 {ONE} {TWO} {three} {four}"), &zm),
-        (format!("01 B90B0000 {ONE} {TWO} {three} {four}"), &zm),
-        (format!("01 01000040 {ONE} {TWO} {four}"), &m),
-        (format!("01 D1070000 {ONE} {TWO} {four}"), &m),
+    for (is_ewkb, hex, expected) in [
+        (true, format!("01 01000080 {ONE} {TWO} {three}"), &z),
+        (false, format!("01 E9030000 {ONE} {TWO} {three}"), &z),
+        (true, format!("01 010000C0 {ONE} {TWO} {three} {four}"), &zm),
+        (
+            false,
+            format!("01 B90B0000 {ONE} {TWO} {three} {four}"),
+            &zm,
+        ),
+        (true, format!("01 01000040 {ONE} {TWO} {four}"), &m),
+        (false, format!("01 D1070000 {ONE} {TWO} {four}"), &m),
     ] {
         let bytes = bytes(&hex);
         assert_eq!(
@@ -52,9 +56,12 @@ fn known_bytes() {
             "{hex}"
         );
         let order = wkb::ByteOrder::LittleEndian;
-        let iso = wkb::write(expected, order).unwrap();
-        let ewkb = wkb::write_ewkb(expected, None, order).unwrap();
-        assert!(bytes == iso || bytes == ewkb, "{hex}");
+        let written = if is_ewkb {
+            wkb::write_ewkb(expected, None, order)
+        } else {
+            wkb::write(expected, order)
+        };
+        assert_eq!(written.unwrap(), bytes, "{hex}");
     }
     // Big endian, with a little-endian point inside.
     let mixed = format!(
