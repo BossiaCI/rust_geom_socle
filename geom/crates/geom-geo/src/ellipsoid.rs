@@ -36,14 +36,14 @@ impl Ellipsoid {
     /// Eastern Europe, Guinea-Bissau, Somalia. EPSG 7024.
     pub const KRASSOWSKY_1940: Self = Self::from_inverse(6_378_245.0, 298.3);
 
-    const fn from_inverse(semi_major: f64, inverse_flattening: f64) -> Self {
+    pub(crate) const fn from_inverse(semi_major: f64, inverse_flattening: f64) -> Self {
         Self {
             semi_major,
             flattening: 1.0 / inverse_flattening,
         }
     }
 
-    const fn from_axes(semi_major: f64, semi_minor: f64) -> Self {
+    pub(crate) const fn from_axes(semi_major: f64, semi_minor: f64) -> Self {
         Self {
             semi_major,
             flattening: (semi_major - semi_minor) / semi_major,

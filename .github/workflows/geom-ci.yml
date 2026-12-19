@@ -117,7 +117,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           python3 ../scripts/fetch-data jts geodesy-short
-          cargo test --release -p geom-testkit --test algorithms --test jts --test geodesy
+          cargo test --release -p geom-testkit --test algorithms --test jts --test geodesy --test crs
         env:
           PROPTEST_CASES: 100000
           GEOM_REQUIRE_DATA: 1

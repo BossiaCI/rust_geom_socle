@@ -51,7 +51,9 @@ pub mod prelude {
         MultiPoint, MultiPolygon, Perimeter, Polygon, Ray, Rectangle, Segment, SignedArea,
         Triangle,
     };
-    pub use geom_geo::GeoGeometry;
+    #[cfg(any(feature = "std", feature = "libm"))]
+    pub use geom_geo::{Crs, Geodesic};
+    pub use geom_geo::{Ellipsoid, GeoGeometry};
     pub use geom_index::{KdTree, RTree, SpatialIndex};
     pub use geom_io::Feature;
     pub use geom_linalg::{
