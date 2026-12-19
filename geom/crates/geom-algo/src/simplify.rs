@@ -11,7 +11,8 @@ use geom_core::{LineString, LinearRing, MultiLineString, MultiPolygon, Point, Po
 /// Removes points with little effect on the shape.
 ///
 /// The result is made of points of the original, first and last ones included. Each line and
-/// ring is simplified alone: results may cross themselves or each other. Holes reduced to
+/// ring is simplified alone: results may cross themselves or each other, unlike those of
+/// [`SimplifyTopology`](crate::SimplifyTopology). Holes reduced to
 /// fewer than three corners are removed, and so is a polygon whose outer ring is.
 ///
 /// Distances and areas are rounded before they are compared with the limit. Details may be lost
@@ -144,7 +145,7 @@ fn distance_to_segment<T: Float, const N: usize>([a, b]: [Point<T, N>; 2], p: Po
     distance
 }
 
-fn triangle_area<T: Float, const N: usize>(points: [Point<T, N>; 3]) -> T {
+pub(crate) fn triangle_area<T: Float, const N: usize>(points: [Point<T, N>; 3]) -> T {
     let half = T::one() / (T::one() + T::one());
     // The two shortest sides, to lose fewer digits.
     let shortest = |[a, b, c]: [Point<T, N>; 3]| {
