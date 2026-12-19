@@ -183,8 +183,25 @@ fn overlay<T: Real + ExactPredicates>(
         }
         surface_of.resize(segments.len(), surface);
     }
-    let parts = split_at_intersections(&segments, precision)?;
-    let parts = parts.iter().map(|p| (p.segment, surface_of[p.source]));
+    overlay_segments(&segments, |i| surface_of[i], operation, precision)
+}
+
+/// Surface that closed outlines surround, where they turn more often counterclockwise than
+/// clockwise.
+pub(crate) fn surface_inside<T: Real + ExactPredicates>(
+    segments: &[Segment<T>],
+) -> Result<MultiPolygon<T>, Error> {
+    overlay_segments(segments, |_| 0, BooleanOp::Union, PrecisionModel::Floating)
+}
+
+fn overlay_segments<T: Real + ExactPredicates>(
+    segments: &[Segment<T>],
+    surface_of: impl Fn(usize) -> usize,
+    operation: BooleanOp,
+    precision: PrecisionModel<T>,
+) -> Result<MultiPolygon<T>, Error> {
+    let parts = split_at_intersections(segments, precision)?;
+    let parts = parts.iter().map(|p| (p.segment, surface_of(p.source)));
     let mut edges = merge(parts);
     sweep(&mut edges, operation);
     link(&edges)

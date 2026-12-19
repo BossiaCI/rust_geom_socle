@@ -17,7 +17,7 @@ pub struct Case {
     pub name: String,
     /// First geometry of the operation, in WKT or in hexadecimal WKB: see [`read`].
     pub a: String,
-    /// Second geometry, if any.
+    /// Second geometry, or number such as the distance of a buffer, if any.
     pub b: Option<String>,
     /// Third argument, if any.
     pub parameter: Option<String>,
@@ -87,7 +87,12 @@ pub fn cases(files: &[&str], operation: &str) -> Option<Vec<Case>> {
             // The operation names its arguments: `arg1="A"`.
             let geometry = |node: &roxmltree::Node<'_, '_>, argument| {
                 let name = node.attribute(argument)?;
-                Some(text(name.to_ascii_lowercase().as_str()))
+                let text = text(name.to_ascii_lowercase().as_str());
+                Some(if text.is_empty() {
+                    name.to_owned()
+                } else {
+                    text
+                })
             };
             cases.extend(case.descendants().filter(is_operation).map(|node| Case {
                 name: format!("{file}: {}", text("desc")),

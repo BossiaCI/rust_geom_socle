@@ -10,7 +10,8 @@
 //! - [`Relate`]: topological relations (DE-9IM) between two geometries of any types.
 //! - [`convex_hull`], [`triangulate`], and triangles less thin with [`triangulate_delaunay`].
 //! - [`Delaunay`]: triangulation of points, with or without imposed edges; [`voronoi_cells`].
-//! - [`Simplify`]: fewer points. [`ClipByRect`]: the part inside a box.
+//! - [`Buffer`]: what is within a distance of a geometry.
+//! - [`Simplify`]: fewer points; [`SimplifyTopology`]: without creating crossings. [`ClipByRect`]: the part inside a box.
 //! - [`Validate`]: OGC validity, with the kind and place of each problem.
 //! - [`hausdorff_distance`], [`frechet_distance`].
 //!
@@ -28,6 +29,7 @@ extern crate std;
 extern crate alloc;
 
 mod boolean;
+mod buffer;
 mod clip;
 mod delaunay;
 mod distance;
@@ -38,11 +40,13 @@ mod intersection;
 mod noding;
 mod relate;
 mod simplify;
+mod simplify_topology;
 mod triangulate;
 mod validate;
 mod voronoi;
 
 pub use boolean::{BooleanOp, BooleanOps, union_all};
+pub use buffer::{Buffer, BufferStyle, Cap, Join};
 pub use clip::ClipByRect;
 pub use delaunay::{Delaunay, triangulate_delaunay};
 pub use distance::{frechet_distance, hausdorff_distance};
@@ -52,6 +56,7 @@ pub use intersection::{SegmentIntersection, segment_intersection};
 pub use noding::{PrecisionModel, SegmentPart, segment_intersections, split_at_intersections};
 pub use relate::{IntersectionMatrix, Relate};
 pub use simplify::Simplify;
+pub use simplify_topology::SimplifyTopology;
 pub use triangulate::triangulate;
 pub use validate::{Validate, ValidationError, ValidationErrorKind};
 pub use voronoi::voronoi_cells;

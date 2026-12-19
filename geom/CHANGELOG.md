@@ -23,6 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `geom-algo`: boolean operations on polygons, `BooleanOps` and `union_all`, with floating coordinates or on a grid (ADR-007).
 - `geom-algo`: `Relate` and `IntersectionMatrix`: DE-9IM matrix and named predicates, exact.
 - `geom-algo`: `Delaunay`, with imposed edges, `triangulate_delaunay` and `voronoi_cells`.
+- `geom-algo`: `Buffer`, with a choice of joins and caps, and `SimplifyTopology`, which keeps common borders common.
 - `geom-algo`: `segment_intersections`, and `split_at_intersections` with a `PrecisionModel` (floating or fixed grid with snap rounding).
 - `geom-topo`: `PlanarGraph`, with a value on each side of the edges.
 - `geom-num`: `Real::line_crossing`, accurate for nearly parallel lines; `Real::circle_center`; `Real::compare_distances`, exact; `Real::next_up` and `next_down`.

@@ -23,6 +23,8 @@ pub enum Error {
     InvalidIndex,
     /// Two imposed edges cross.
     CrossingEdges,
+    /// The distance of a buffer is infinite or NaN.
+    InvalidDistance,
 }
 
 impl fmt::Display for Error {
@@ -36,6 +38,7 @@ impl fmt::Display for Error {
             Self::MixedCollection => "a collection has lines and polygons",
             Self::InvalidIndex => "an edge refers to a point that does not exist",
             Self::CrossingEdges => "two edges cross",
+            Self::InvalidDistance => "the distance is not a finite number",
         })
     }
 }

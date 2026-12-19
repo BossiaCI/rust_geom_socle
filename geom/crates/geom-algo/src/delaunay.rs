@@ -327,6 +327,8 @@ impl<T: ExactPredicates> Delaunay<T> {
                 let turn = side(self, u);
                 if turn == Orientation::Collinear && is_ahead(&self.point(u)) {
                     self.is_imposed[at(h / 2)] = true;
+                    // Edges from a same vertex are often given in order around it.
+                    self.from[at(a)] = h;
                     return Ok(u);
                 }
                 if turn == Orientation::Clockwise
