@@ -62,6 +62,14 @@ pub trait Real: Scalar + Div<Output = Self> {
     /// they are neighbors). `None` if one of them is infinite or NaN.
     #[must_use]
     fn ulps_between(self, other: Self) -> Option<u64>;
+
+    /// Smallest representable value more than this one.
+    #[must_use]
+    fn next_up(self) -> Self;
+
+    /// Largest representable value less than this one.
+    #[must_use]
+    fn next_down(self) -> Self;
 }
 
 macro_rules! impl_real {
@@ -103,6 +111,16 @@ macro_rules! impl_real {
                     a + b
                 };
                 Some($bits::into(ulps))
+            }
+
+            #[inline]
+            fn next_up(self) -> Self {
+                $float::next_up(self)
+            }
+
+            #[inline]
+            fn next_down(self) -> Self {
+                $float::next_down(self)
             }
         }
     };
