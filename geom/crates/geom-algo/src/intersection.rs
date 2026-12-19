@@ -92,20 +92,11 @@ fn overlap<T: Real>(s: &Segment<T>, t: &Segment<T>) -> SegmentIntersection<T> {
 }
 
 fn crossing<T: Real>(s: &Segment<T>, t: &Segment<T>, common: &Aabb<T>) -> Point2<T> {
-    // In a frame around the crossing, to lose fewer digits and not to overflow.
-    let origin = common.center();
-    let scale = s.to_vector().max_norm().max(t.to_vector().max_norm());
-    let local = |p: Point2<T>| (p - origin) / scale;
-    let (a, c) = (local(s.start), local(t.start));
-    let (u, v) = (local(s.end) - a, local(t.end) - c);
-    let position = (c - a).perp_dot(v) / u.perp_dot(v);
-    let p = origin + (a + u * position) * scale;
-    // Nearly parallel segments: the rounding may be large, or the divisor zero.
-    let clamp = |i: usize| {
-        let (min, max) = (common.min()[i], common.max()[i]);
-        // The center may be rounded outside too.
-        let x = if p[i].is_finite() { p[i] } else { origin[i] };
-        x.max(min).min(max)
-    };
+    // On the shortest segment, where rounding errors are smaller.
+    let size = |s: &Segment<T>| s.to_vector().max_norm();
+    let (s, t) = if size(s) <= size(t) { (s, t) } else { (t, s) };
+    let [a, b, c, d] = [s.start, s.end, t.start, t.end].map(|p| p.to_array());
+    let p = T::line_crossing(a, b, c, d);
+    let clamp = |i: usize| p[i].max(common.min()[i]).min(common.max()[i]);
     Point::new([clamp(0), clamp(1)])
 }

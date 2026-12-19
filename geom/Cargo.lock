@@ -329,6 +329,7 @@ dependencies = [
  "geom-core",
  "geom-geo",
  "geom-io",
+ "geom-topo",
  "proptest",
  "roxmltree",
 ]

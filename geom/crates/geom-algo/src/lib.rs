@@ -3,7 +3,9 @@
 //!
 //! Layer: **Algorithms**. Milestone(s): J4, J6, J8. See `docs/PLAN.md`.
 //!
-//! - [`segment_intersection`]: exact kind of intersection of two segments.
+//! - [`segment_intersection`]: exact kind of intersection of two segments;
+//!   [`segment_intersections`], of many.
+//! - [`split_at_intersections`]: parts that do not cross, with a [`PrecisionModel`].
 //! - [`convex_hull`], [`triangulate`].
 //! - [`Simplify`]: fewer points. [`ClipByRect`]: the part inside a box.
 //! - [`Validate`]: OGC validity, with the kind and place of each problem.
@@ -28,6 +30,7 @@ mod error;
 mod exact;
 mod hull;
 mod intersection;
+mod noding;
 mod simplify;
 mod triangulate;
 mod validate;
@@ -37,6 +40,7 @@ pub use distance::{frechet_distance, hausdorff_distance};
 pub use error::Error;
 pub use hull::{SidePoints, convex_hull};
 pub use intersection::{SegmentIntersection, segment_intersection};
+pub use noding::{PrecisionModel, SegmentPart, segment_intersections, split_at_intersections};
 pub use simplify::Simplify;
 pub use triangulate::triangulate;
 pub use validate::{Validate, ValidationError, ValidationErrorKind};

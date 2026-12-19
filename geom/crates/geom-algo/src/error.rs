@@ -13,6 +13,10 @@ pub enum Error {
     InvalidPolygon,
     /// The result has more vertices than `u32` can count.
     TooManyPoints,
+    /// The scale of a [`PrecisionModel`](crate::PrecisionModel) cannot be used.
+    InvalidScale,
+    /// Rounding always creates new crossings.
+    TooManyPasses,
 }
 
 impl fmt::Display for Error {
@@ -21,6 +25,8 @@ impl fmt::Display for Error {
             Self::OutsideDomain => "a coordinate is NaN or outside the supported range",
             Self::InvalidPolygon => "the polygon is not valid",
             Self::TooManyPoints => "too many points",
+            Self::InvalidScale => "the scale of the grid is not a usable positive number",
+            Self::TooManyPasses => "rounding always creates new crossings",
         })
     }
 }

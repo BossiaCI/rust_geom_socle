@@ -20,6 +20,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `geom`: `prelude` with the common types and traits.
 - `geom-algo`: `segment_intersection`, `convex_hull`, `triangulate` (polygons with holes), `Simplify` (Douglas–Peucker and Visvalingam–Whyatt), `ClipByRect`, `Validate` (OGC validity), `hausdorff_distance` and `frechet_distance`.
 - `geom-core`: `IndexedMesh`, `Geometry::for_each_point`.
+- `geom-algo`: `segment_intersections`, and `split_at_intersections` with a `PrecisionModel` (floating or fixed grid with snap rounding).
+- `geom-topo`: `PlanarGraph`, with a value on each side of the edges.
+- `geom-num`: `Real::line_crossing`, accurate for nearly parallel lines; `Real::next_up` and `next_down`.
 - `geom-index`: `RTree`, which can change, and `KdTree`, in any dimension, with the `SpatialIndex` queries; Z-order and Hilbert curves.
 - `geom-geo`: `GeoGeometry`, a geometry with the Z and M coordinates of its points (ADR-005).
 - `geom-io`: WKB and EWKB (feature `wkb`), GeoJSON (feature `geojson`), `Feature`; conversions from and to `geo-types`, `glam` and `nalgebra` (features of the same names, ADR-011).

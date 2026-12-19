@@ -6,10 +6,9 @@ use alloc::vec::Vec;
 use geom_core::num::{ExactPredicates, Orientation, Real};
 use geom_core::{IndexedMesh, Point2, Polygon, Segment};
 
-use crate::exact::{
-    by_position, for_each_close_pair, in_domain, is_left, is_left_of_corner, orient,
-};
+use crate::exact::{by_position, in_domain, is_left, is_left_of_corner, orient};
 use crate::intersection::intersect;
+use crate::noding::for_each_intersection;
 use crate::{Error, SegmentIntersection};
 
 /// Cuts a polygon into triangles, all counterclockwise, without adding points.
@@ -112,11 +111,11 @@ pub(crate) fn split_where_rings_touch<T: Real + ExactPredicates>(rings: &mut [Ve
         sources.extend((0..ring.len()).map(|i| (r, i)));
     }
     let mut added = Vec::new();
-    for_each_close_pair(&segments, |i, j| {
+    for_each_intersection(&segments, |i, j, common| {
         if sources[i].0 == sources[j].0 {
             return;
         }
-        if let SegmentIntersection::Touching(p) = intersect(&segments[i], &segments[j]) {
+        if let SegmentIntersection::Touching(p) = common {
             for k in [i, j] {
                 if p != segments[k].start && p != segments[k].end {
                     added.push((sources[k], p));

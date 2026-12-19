@@ -15,6 +15,7 @@ roxmltree = { workspace = true }
 
 [dev-dependencies]
 geom-algo = { workspace = true, features = ["std"] }
+geom-topo = { workspace = true, features = ["std"] }
 
 [lints]
 workspace = true

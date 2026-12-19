@@ -34,7 +34,7 @@
 //! The target must compute `f64` operations in IEEE 754 double precision. This excludes
 //! 32-bit x86 without SSE2.
 
-mod float;
+pub(crate) mod float;
 
 use core::cmp::Ordering;
 
