@@ -220,7 +220,7 @@ fn results_of_jts() {
         ("difference", BooleanOp::Difference),
         ("symdifference", BooleanOp::SymmetricDifference),
     ];
-    let robust = jts::files("robust/overlay").unwrap_or_default();
+    let robust = jts::files("robust/overlay");
     let files: Vec<&str> = FILES
         .iter()
         .copied()
@@ -309,10 +309,8 @@ fn results_of_jts() {
 #[test]
 fn robustness_cases_of_jts() {
     let files = jts::files("robust/overlay");
-    let files: Option<Vec<&str>> = files
-        .as_ref()
-        .map(|f| f.iter().map(String::as_str).collect());
-    let Some(cases) = files.and_then(|files| jts::cases(&files, "overlayAreaTest")) else {
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
+    let Some(cases) = jts::cases(&files, "overlayAreaTest") else {
         eprintln!("skipped: run scripts/fetch-data jts");
         return;
     };
