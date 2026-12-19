@@ -7,6 +7,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+flate2 = { workspace = true }
 geom-core = { workspace = true, features = ["std"] }
 geom-geo = { workspace = true, features = ["std"] }
 geom-io = { workspace = true, features = ["std", "geo-types", "geojson", "wkb", "wkt"] }

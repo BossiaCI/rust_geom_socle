@@ -14,6 +14,12 @@ pub enum Error {
         /// Number of coordinates received.
         actual: usize,
     },
+    /// A latitude must be between −90° and 90°, and other numbers finite.
+    InvalidCoordinate,
+    /// The radius must be between 1 m and 10⁹ m, and the flattening between 0 and 1/100.
+    InvalidEllipsoid,
+    /// The iterations do not lead to a result.
+    NoConvergence,
 }
 
 impl fmt::Display for Error {
@@ -25,6 +31,11 @@ impl fmt::Display for Error {
                     "{expected} Z or M coordinates are required, got {actual}"
                 )
             }
+            Self::InvalidCoordinate => {
+                f.write_str("a latitude is beyond 90°, or a coordinate is not finite")
+            }
+            Self::InvalidEllipsoid => f.write_str("the ellipsoid is too large, small or flat"),
+            Self::NoConvergence => f.write_str("the iterations do not converge"),
         }
     }
 }

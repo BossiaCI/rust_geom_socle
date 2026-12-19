@@ -105,17 +105,19 @@ jobs:
         env:
           GEOM_LINALG_CASES: 100000
       # Exit criteria of milestone J4. The suite is not in the repository (ADR-010).
-      - name: Cache of the JTS test suite
+      - name: Cache of the reference data
         if: matrix.os == 'ubuntu-latest'
         uses: actions/cache@v5
         with:
-          path: data/cache/jts
-          key: jts-${{ hashFiles('data/manifests/jts.toml') }}
-      - name: 2D algorithms, 100 000 cases each, and the JTS test suite
+          path: |
+            data/cache/jts
+            data/cache/geodesy-short
+          key: reference-${{ hashFiles('data/manifests/jts.toml', 'data/manifests/geodesy-short.toml') }}
+      - name: 2D algorithms and geodesics, 100 000 cases each, the JTS and GeographicLib test sets
         if: matrix.os == 'ubuntu-latest'
         run: |
-          python3 ../scripts/fetch-data jts
-          cargo test --release -p geom-testkit --test algorithms --test jts
+          python3 ../scripts/fetch-data jts geodesy-short
+          cargo test --release -p geom-testkit --test algorithms --test jts --test geodesy
         env:
           PROPTEST_CASES: 100000
           GEOM_REQUIRE_DATA: 1

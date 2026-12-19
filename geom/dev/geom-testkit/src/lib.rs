@@ -10,6 +10,9 @@
 pub mod jts;
 
 use core::f64::consts::TAU;
+use std::io::{ErrorKind, Read as _};
+use std::path::PathBuf;
+use std::{env, fs};
 
 use geom_core::{
     Geometry, GeometryCollection, LineString, LinearRing, MultiLineString, MultiPoint,
@@ -18,6 +21,31 @@ use geom_core::{
 use geom_geo::GeoGeometry;
 use proptest::collection::vec;
 use proptest::prelude::*;
+
+/// Content of a file that `scripts/fetch-data` downloads, decompressed if its name ends with
+/// `.gz`; or `None` if it is not there.
+///
+/// With the `GEOM_REQUIRE_DATA` environment variable, a missing file is an error: for CI.
+#[must_use]
+pub fn read_data(path: &str) -> Option<Vec<u8>> {
+    let cache = env::var_os("GEOM_DATA_DIR").map_or_else(
+        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../data/cache"),
+        PathBuf::from,
+    );
+    let bytes = match fs::read(cache.join(path)) {
+        Err(e) if e.kind() == ErrorKind::NotFound && env::var_os("GEOM_REQUIRE_DATA").is_none() => {
+            return None;
+        }
+        bytes => bytes.expect("a file downloaded by scripts/fetch-data"),
+    };
+    if !path.ends_with(".gz") {
+        return Some(bytes);
+    }
+    let mut content = Vec::new();
+    let mut decoder = flate2::read::GzDecoder::new(&bytes[..]);
+    decoder.read_to_end(&mut content).expect("a gzip file");
+    Some(content)
+}
 
 /// Point with coordinates between −size and size.
 pub fn point(size: f64) -> impl Strategy<Value = Point2<f64>> {

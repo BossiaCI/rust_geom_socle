@@ -334,6 +334,12 @@ Reporté hors du périmètre garanti : squelette droit, Delaunay par division r�
 - Karney : écart avec les données de test officielles de GeographicLib inférieur à 15 nm.
 - `cargo semver-checks` mis en place et passant. `geom 0.1.0` publié.
 
+**Avancement**
+- J7a : `Ellipsoid` et `Geodesic` (distance, azimuts, point d'arrivée, longueur, aire), portés de GeographicLib pour les ellipsoïdes proches de la Terre ; `haversine` et `vincenty`.
+  - Données officielles, 500 000 cas : écart maximal de 7,5 nm pour le problème inverse et de 12,5 nm pour le problème direct. **Critère atteint.**
+  - Vitesse : 0,5 µs pour l'inverse et 0,2 µs pour le direct, comme la bibliothèque C (Apple M3 Pro).
+  - Vincenty reste à moins de 0,1 mm, mais ne converge pas pour des points presque opposés : une erreur le signale.
+
 → **Passage B → C** : release 0.1 publiée et utilisable pour prototyper la carte et le SIG.
 
 ---
