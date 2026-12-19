@@ -9,7 +9,7 @@ use geom_core::num::{Real, Scalar};
 use geom_core::{Aabb, Point};
 
 use crate::SpatialIndex;
-use crate::nearest::{Nearest, One, Several, compare};
+use crate::nearest::{Nearest, One, Radius, Several, compare};
 
 /// Ranges up to this length are not divided.
 const BUCKET: usize = 8;
@@ -186,13 +186,14 @@ impl<T: Real, V, const N: usize> SpatialIndex<T, N> for KdTree<T, V, N> {
     }
 
     fn within_radius(&self, center: Point<T, N>, radius: T) -> impl Iterator<Item = &Self::Item> {
-        let limit = (radius >= T::zero()).then(|| radius * radius);
-        // A little larger, since `distance <= limit` rounds too.
+        // A little larger, since the comparison of distances rounds too.
         let margin = radius + radius * (T::EPSILON + T::EPSILON);
         let reach = geom_core::Vector::new([margin; N]);
         let window = Aabb::from_corners(center - reach, center + reach);
+        let radius = Radius::new(radius);
         Search::new(&self.items, window, move |p| {
-            limit.is_some_and(|limit| p.distance_squared(center) <= limit)
+            let gaps = (0..N).map(|i| p[i] - center[i]);
+            radius.is_some_and(|radius| radius.reaches(gaps))
         })
     }
 

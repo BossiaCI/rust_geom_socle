@@ -3,7 +3,7 @@
 #![cfg(feature = "wkb")]
 #![allow(clippy::panic, clippy::unwrap_used)] // Test code.
 
-use geom_core::{Geometry, MultiPoint, Point};
+use geom_core::{Geometry, GeometryCollection, MultiPoint, Point};
 use geom_geo::{Dims, GeoGeometry};
 use geom_io::{Error, WkbProblem, wkb};
 
@@ -70,6 +70,11 @@ fn known_bytes() {
 fn refused_bytes() {
     let nan = "000000000000F87F";
     let infinity = "000000000000F07F";
+    let ring = format!("{ONE}{ONE}{TWO}{ONE}{TWO}{TWO}{ONE}{ONE}");
+    let no_points = geom_core::Error::TooFewPoints {
+        required: 4,
+        actual: 0,
+    };
     for (hex, expected) in [
         (String::new(), (0, WkbProblem::UnexpectedEnd)),
         ("02".into(), (0, WkbProblem::InvalidByteOrder)),
@@ -101,6 +106,15 @@ fn refused_bytes() {
             "01 02000000 FFFFFFFF".into(),
             (9, WkbProblem::UnexpectedEnd),
         ),
+        // A ring without points, alone and after a valid one.
+        (
+            "01 03000000 01000000 00000000".into(),
+            (9, WkbProblem::InvalidGeometry(no_points)),
+        ),
+        (
+            format!("01 03000000 02000000 04000000 {ring} 00000000"),
+            (77, WkbProblem::InvalidGeometry(no_points)),
+        ),
         // A line in a set of points, then a point with Z.
         (
             "01 04000000 01000000 01 02000000 00000000".into(),
@@ -128,6 +142,32 @@ fn refused_bytes() {
         problem(&open_ring),
         (9, WkbProblem::InvalidGeometry(_))
     ));
+}
+
+/// What is written can be read.
+#[test]
+fn nested_collections() {
+    let mut geometry = Geometry::from(Point::new([1.0, 2.0]));
+    for depth in 1..40 {
+        geometry = GeometryCollection(vec![geometry]).into();
+        let geometry = GeoGeometry::from(geometry.clone());
+        let order = wkb::ByteOrder::LittleEndian;
+        for written in [
+            wkb::write(&geometry, order),
+            wkb::write_ewkb(&geometry, None, order),
+        ] {
+            match written {
+                Ok(bytes) => {
+                    assert!(depth <= 32);
+                    assert_eq!(wkb::read(&bytes).unwrap().0, geometry);
+                }
+                Err(Error::Wkb { problem, .. }) => {
+                    assert!(depth > 32 && problem == WkbProblem::TooDeep);
+                }
+                Err(e) => panic!("{e}"),
+            }
+        }
+    }
 }
 
 #[test]

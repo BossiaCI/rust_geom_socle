@@ -22,6 +22,30 @@ fn bits(geometry: &GeoGeometry<f64>) -> Bits {
     )
 }
 
+/// Gives the first altitude of each ring to its last point, as GeoJSON wants.
+fn close_rings(geometry: &Geometry<f64>, z: &mut &mut [f64]) {
+    let mut skip = |count: usize, is_ring: bool| {
+        let (part, rest) = core::mem::take(z).split_at_mut(count);
+        if let ([first, .., last], true) = (part, is_ring) {
+            *last = *first;
+        }
+        *z = rest;
+    };
+    let mut polygon = |p: &geom_core::Polygon<f64>| {
+        p.rings().iter().for_each(|r| skip(r.points().len(), true));
+    };
+    match geometry {
+        Geometry::Polygon(g) => polygon(g),
+        Geometry::MultiPolygon(g) => g.0.iter().for_each(polygon),
+        Geometry::GeometryCollection(g) => g.0.iter().for_each(|g| close_rings(g, z)),
+        _ => {
+            let mut count = 0;
+            geometry.for_each_point(&mut |_| count += 1);
+            skip(count, false);
+        }
+    }
+}
+
 fn value() -> impl Strategy<Value = Value> {
     let number = proptest::num::f64::NORMAL | proptest::num::f64::SUBNORMAL;
     let simple = prop_oneof![
@@ -80,6 +104,10 @@ proptest! {
             let geometry = geometry.map(|g| {
                 let (planar, z, _) = g.into_parts();
                 // GeoJSON does not say that a geometry has Z if no point has one.
+                let z = z.map(|mut z| {
+                    close_rings(&planar, &mut &mut z[..]);
+                    z
+                });
                 let z = z.filter(|z| z.iter().any(|z| !z.is_nan()));
                 GeoGeometry::new(planar, z, None).expect("one per point")
             });

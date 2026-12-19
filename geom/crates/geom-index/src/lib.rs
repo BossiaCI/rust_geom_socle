@@ -87,7 +87,8 @@ pub trait SpatialIndex<T: Real, const N: usize>: Sized {
     /// is negative or NaN.
     fn within_radius(&self, center: Point<T, N>, radius: T) -> impl Iterator<Item = &Self::Item>;
 
-    /// Nearest item. Any of them if several are at the same distance.
+    /// Nearest item. Any of them if several are at the same distance, which includes
+    /// distances whose squares are all infinite, or all rounded to 0.
     #[must_use]
     fn nearest(&self, point: Point<T, N>) -> Option<&Self::Item>;
 

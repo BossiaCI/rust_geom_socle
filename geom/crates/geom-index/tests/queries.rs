@@ -268,7 +268,45 @@ fn cells_of_a_grid() {
     let huge = Aabb::from_corners(Point::new([-f64::MAX; 3]), Point::new([f64::MAX; 3]));
     assert_eq!(curve::cell(Point::new([0.0; 3]), &huge), [1 << 20; 3]);
     assert_eq!(curve::cell(huge.max(), &huge), [(1 << 21) - 1; 3]);
+    // Neither the largest size nor the smallest one is rounded.
+    let least = f64::from_bits(1);
+    let tiny = Aabb::from_corners(Point::new([0.0; 2]), Point::new([2.0 * least; 2]));
+    assert_eq!(curve::cell(Point::new([least; 2]), &tiny), [1 << 31; 2]);
     assert_eq!(curve::z_order([u32::MAX >> 11; 3]), u64::MAX >> 1);
+}
+
+/// Squares of these distances are infinite, or zero.
+#[test]
+fn radius_without_a_square() {
+    for unit in [1e200, 1e-200, f64::from_bits(1 << 20), 1.0] {
+        // More than one bucket or node, in both directions.
+        let items: Vec<_> = (0..100)
+            .map(|i| {
+                let x = f64::from(i) * unit;
+                (Point::new(if i % 2 == 0 { [x, 0.0] } else { [0.0, -x] }), i)
+            })
+            .collect();
+        let boxes = items
+            .iter()
+            .map(|(p, i)| (Aabb::from_corners(*p, *p), *i))
+            .collect();
+        let (kd, tree) = (KdTree::bulk_load(items), RTree::bulk_load(boxes));
+        let origin = Point::origin();
+        for (radius, count) in [(0.0, 1), (0.5, 1), (1.0, 2), (40.5, 41), (99.0, 100)] {
+            let radius = radius * unit;
+            assert_eq!(kd.within_radius(origin, radius).count(), count, "{radius}");
+            assert_eq!(
+                tree.within_radius(origin, radius).count(),
+                count,
+                "{radius}"
+            );
+        }
+        // The distance, and not only each coordinate.
+        let corner = Point::new([3.0 * unit, 4.0 * unit]);
+        let kd = KdTree::bulk_load(vec![(corner, 0)]);
+        assert_eq!(kd.within_radius(origin, 4.9 * unit).count(), 0);
+        assert_eq!(kd.within_radius(origin, 5.1 * unit).count(), 1);
+    }
 }
 
 #[test]

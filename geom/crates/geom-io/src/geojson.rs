@@ -38,6 +38,24 @@ use crate::{Error, Feature, GeoJsonProblem, Value, polygon};
 
 type Map = [(String, Value)];
 
+/// Most lists and objects in each other in a geometry, or in the attributes of a feature,
+/// themselves included. The JSON parser accepts 127 of them, and [`write()`] puts a geometry
+/// in a feature, in a list, in a collection.
+const MAX_NESTING: usize = 124;
+
+/// Whether a value has at most this number of lists and objects in each other.
+fn fits(value: &Value, nesting: usize) -> bool {
+    match value {
+        Value::List(items) => nesting > 0 && items.iter().all(|value| fits(value, nesting - 1)),
+        Value::Map(map) => map_fits(map, nesting),
+        _ => true,
+    }
+}
+
+fn map_fits(map: &Map, nesting: usize) -> bool {
+    nesting > 0 && map.iter().all(|(_, value)| fits(value, nesting - 1))
+}
+
 /// Reads a `FeatureCollection`, a `Feature`, or a geometry, returned as a feature without
 /// attributes.
 ///
@@ -57,6 +75,11 @@ pub fn read(text: &str) -> Result<Vec<Feature<f64>>, Error> {
         return Err(fail(0, GeoJsonProblem::UnexpectedType));
     };
     if type_of(&map) != Some("FeatureCollection") {
+        // So that it can be written in a collection.
+        let is_feature = type_of(&map) == Some("Feature");
+        if !map_fits(&map, MAX_NESTING + usize::from(is_feature)) {
+            return Err(fail(0, GeoJsonProblem::TooDeep));
+        }
         let feature = read_feature(map).map_err(|problem| fail(0, problem))?;
         return Ok(Vec::from([feature]));
     }
@@ -206,15 +229,30 @@ impl Reader {
 
     fn polygon(&mut self, coordinates: &Value) -> Result<Polygon<f64>, GeoJsonProblem> {
         let rings = list(coordinates)?.iter().map(|ring| {
+            let start = self.z.len();
             let points = self.points(ring)?;
             if points.is_empty() {
                 return Ok(None);
+            }
+            if !is_closed(&self.z[start..]) {
+                return Err(GeoJsonProblem::InvalidGeometry(
+                    geom_core::Error::RingNotClosed,
+                ));
             }
             let ring = LinearRing::new(points).map_err(GeoJsonProblem::InvalidGeometry)?;
             Ok(Some(ring))
         });
         let rings = rings.collect::<Result<_, GeoJsonProblem>>()?;
         polygon::from_rings(rings).map_err(GeoJsonProblem::InvalidGeometry)
+    }
+}
+
+/// Whether the first and last altitudes of a ring are the same, or both missing.
+#[allow(clippy::float_cmp)] // The RFC wants identical values.
+fn is_closed(z: &[f64]) -> bool {
+    match z {
+        [first, .., last] => first == last || first.is_nan() && last.is_nan(),
+        _ => true,
     }
 }
 
@@ -233,8 +271,9 @@ fn list(value: &Value) -> Result<&[Value], GeoJsonProblem> {
 ///
 /// # Errors
 ///
-/// [`Error::GeoJson`] if a geometry has M coordinates, or an infinite or NaN one, or if an
-/// identifier is neither a number nor a text.
+/// [`Error::GeoJson`] if a geometry has M coordinates, or an infinite or NaN one, if a ring
+/// does not end at the altitude where it starts, if an identifier is neither a number nor a
+/// text, or if attributes or collections are nested so deeply that [`read`] would refuse them.
 pub fn write(features: &[Feature<f64>]) -> Result<String, Error> {
     let mut text = String::from(r#"{"type":"FeatureCollection","features":["#);
     for (i, feature) in features.iter().enumerate() {
@@ -270,8 +309,12 @@ fn write_feature(out: &mut String, feature: &Feature<f64>) -> Result<(), GeoJson
         Some(geometry) => Writer {
             out,
             z: geometry.z().unwrap_or_default().iter(),
+            nesting: MAX_NESTING,
         }
         .geometry(geometry.planar())?,
+    }
+    if !map_fits(&feature.properties, MAX_NESTING) {
+        return Err(GeoJsonProblem::TooDeep);
     }
     let properties = to_json(&MapRef(&feature.properties));
     append(out, format_args!(r#","properties":{properties}}}"#));
@@ -287,14 +330,23 @@ struct Writer<'a> {
     out: &'a mut String,
     /// Those of the points still to write.
     z: core::slice::Iter<'a, f64>,
+    /// Number of lists and objects that can still be put in each other.
+    nesting: usize,
 }
 
 impl Writer<'_> {
+    /// Goes into a list or an object. The caller adds 1 to `nesting` at its end.
+    fn enter(&mut self) -> Result<(), GeoJsonProblem> {
+        self.nesting = self.nesting.checked_sub(1).ok_or(GeoJsonProblem::TooDeep)?;
+        Ok(())
+    }
+
     fn list<I>(
         &mut self,
         items: &[I],
         mut write_item: impl FnMut(&mut Self, &I) -> Result<(), GeoJsonProblem>,
     ) -> Result<(), GeoJsonProblem> {
+        self.enter()?;
         self.out.push('[');
         for (i, item) in items.iter().enumerate() {
             if i > 0 {
@@ -303,6 +355,7 @@ impl Writer<'_> {
             write_item(self, item)?;
         }
         self.out.push(']');
+        self.nesting += 1;
         Ok(())
     }
 
@@ -311,16 +364,24 @@ impl Writer<'_> {
         if !(p.is_finite() && z.is_none_or(f64::is_finite)) {
             return Err(GeoJsonProblem::NotFinite);
         }
+        self.enter()?;
         append(self.out, format_args!("[{},{}", p.x(), p.y()));
         if let Some(z) = z {
             append(self.out, format_args!(",{z}"));
         }
         self.out.push(']');
+        self.nesting += 1;
         Ok(())
     }
 
     fn polygon(&mut self, polygon: &Polygon<f64>) -> Result<(), GeoJsonProblem> {
         self.list(polygon.rings(), |w, ring| {
+            let z = w.z.as_slice();
+            if !is_closed(z.get(..ring.points().len()).unwrap_or_default()) {
+                return Err(GeoJsonProblem::InvalidGeometry(
+                    geom_core::Error::RingNotClosed,
+                ));
+            }
             w.list(ring.points(), Self::point)
         })
     }
@@ -336,6 +397,7 @@ impl Writer<'_> {
             Geometry::GeometryCollection(_) => ("GeometryCollection", "geometries"),
             _ => return Err(GeoJsonProblem::UnsupportedGeometry),
         };
+        self.enter()?;
         append(self.out, format_args!(r#"{{"type":"{name}","{member}":"#));
         match geometry {
             Geometry::Point(g) => self.point(g)?,
@@ -351,6 +413,7 @@ impl Writer<'_> {
             _ => return Err(GeoJsonProblem::UnsupportedGeometry),
         }
         self.out.push('}');
+        self.nesting += 1;
         Ok(())
     }
 }
