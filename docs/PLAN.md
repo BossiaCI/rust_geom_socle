@@ -293,6 +293,10 @@ C'est le jalon le plus risqué. Il est découpé en sous-jalons, chacun avec une
   - JTS : 5 709 cas sur 5 711 concordent. Les deux autres sont des choix expliqués dans le test : un point à 4·10⁻¹⁷ du bord, et une ligne de longueur nulle.
   - JTS, cas non comparés : 220 collections dont les polygones se chevauchent ou partagent un côté (JTS en prend l'union), 24 collections qui mêlent lignes et polygones (refusées par une erreur), 56 géométries que nos types ne représentent pas.
   - Ensembles de cases, côtés et points d'un damier : matrices exactes.
+- J6e : `Delaunay` (Bowyer-Watson, avec arêtes imposées), `triangulate_delaunay` et `voronoi_cells`. Toutes les décisions sont exactes ; seuls les coins des cellules de Voronoï sont arrondis.
+  - Cercles vides selon `incircle` exact sur 10⁵ jeux de points, alignés et cocycliques compris. **Critère atteint.**
+  - Vitesse, pour 10⁶ points aléatoires : 0,32 s, comme `delaunator`, et 0,35 s pour `spade` (Apple M3 Pro). Un polygone de 10⁶ sommets prend 0,52 s.
+  - Point faible : 3,6 s pour une grille régulière de 10⁶ points. Ils sont cocycliques quatre par quatre, ce qui impose le calcul exact de `incircle`. À accélérer avant les MNT de S4.
 - En mode flottant, si les arrondis créent sans cesse de nouveaux croisements (droites presque confondues), une grille très fine prend le relais : 2⁴⁶ pas au moins pour la plus grande coordonnée. Même principe que la dernière étape de JTS OverlayNGRobust.
 
 Reporté hors du périmètre garanti : squelette droit, Delaunay par division récursive.

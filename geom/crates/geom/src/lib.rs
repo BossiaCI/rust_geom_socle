@@ -42,7 +42,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// ```
 pub mod prelude {
     pub use geom_algo::{
-        BooleanOps, ClipByRect, Relate, Simplify, Validate, convex_hull, triangulate,
+        BooleanOps, ClipByRect, Delaunay, Relate, Simplify, Validate, convex_hull, triangulate,
     };
     pub use geom_core::{
         Aabb, Arc, Area, BoundingBox, Centroid, Circle, ClosestPoint, Contains, Ellipse, Geometry,

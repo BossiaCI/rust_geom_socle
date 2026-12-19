@@ -8,7 +8,8 @@
 //! - [`split_at_intersections`]: parts that do not cross, with a [`PrecisionModel`].
 //! - [`BooleanOps`]: union, intersection and differences of polygons; [`union_all`].
 //! - [`Relate`]: topological relations (DE-9IM) between two geometries of any types.
-//! - [`convex_hull`], [`triangulate`].
+//! - [`convex_hull`], [`triangulate`], and triangles less thin with [`triangulate_delaunay`].
+//! - [`Delaunay`]: triangulation of points, with or without imposed edges; [`voronoi_cells`].
 //! - [`Simplify`]: fewer points. [`ClipByRect`]: the part inside a box.
 //! - [`Validate`]: OGC validity, with the kind and place of each problem.
 //! - [`hausdorff_distance`], [`frechet_distance`].
@@ -28,6 +29,7 @@ extern crate alloc;
 
 mod boolean;
 mod clip;
+mod delaunay;
 mod distance;
 mod error;
 mod exact;
@@ -38,9 +40,11 @@ mod relate;
 mod simplify;
 mod triangulate;
 mod validate;
+mod voronoi;
 
 pub use boolean::{BooleanOp, BooleanOps, union_all};
 pub use clip::ClipByRect;
+pub use delaunay::{Delaunay, triangulate_delaunay};
 pub use distance::{frechet_distance, hausdorff_distance};
 pub use error::Error;
 pub use hull::{SidePoints, convex_hull};
@@ -50,3 +54,4 @@ pub use relate::{IntersectionMatrix, Relate};
 pub use simplify::Simplify;
 pub use triangulate::triangulate;
 pub use validate::{Validate, ValidationError, ValidationErrorKind};
+pub use voronoi::voronoi_cells;
