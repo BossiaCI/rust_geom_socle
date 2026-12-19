@@ -105,17 +105,19 @@ jobs:
         env:
           GEOM_LINALG_CASES: 100000
       # Exit criteria of milestone J4. The suite is not in the repository (ADR-010).
-      - name: Cache of the JTS test suite
+      - name: Cache of the reference data
         if: matrix.os == 'ubuntu-latest'
         uses: actions/cache@v5
         with:
-          path: data/cache/jts
-          key: jts-${{ hashFiles('data/manifests/jts.toml') }}
-      - name: 2D algorithms, 100 000 cases each, and the JTS test suite
+          path: |
+            data/cache/jts
+            data/cache/geodesy-short
+          key: reference-${{ hashFiles('data/manifests/jts.toml', 'data/manifests/geodesy-short.toml') }}
+      - name: 2D algorithms and geodesics, 100 000 cases each, the JTS and GeographicLib test sets
         if: matrix.os == 'ubuntu-latest'
         run: |
-          python3 ../scripts/fetch-data jts
-          cargo test --release -p geom-testkit --test algorithms --test jts
+          python3 ../scripts/fetch-data jts geodesy-short
+          cargo test --release -p geom-testkit --test algorithms --test jts --test geodesy --test crs
         env:
           PROPTEST_CASES: 100000
           GEOM_REQUIRE_DATA: 1
@@ -236,8 +238,33 @@ jobs:
         run: cargo deny --config ../deny.toml check
       - name: Layer graph (rule R1)
         run: python3 ../scripts/check-layers.py Cargo.toml
+      - name: Packages for crates.io
+        run: cargo package --workspace --exclude geom-viz --exclude geom-testkit
       # No download here: the manifests and the script are tested offline.
       - name: Data manifests
         run: |
           python3 ../scripts/fetch-data --validate
           python3 ../scripts/test_fetch_data.py
+
+  semver:
+    name: Public API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: geom
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-semver-checks
+      # Compared with the last release, once there is one: before 0.1, anything may change.
+      - name: No incompatible change without a new version number
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'geom-v*' 2>/dev/null || true)
+          if [ -z "$last" ]; then echo "no release yet"; exit 0; fi
+          cargo semver-checks --workspace --exclude geom-viz --exclude geom-testkit --baseline-rev "$last"

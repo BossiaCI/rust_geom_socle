@@ -308,6 +308,79 @@ impl<T: Copy> Geometry<T> {
             Self::GeometryCollection(g) => g.0.iter().for_each(|g| g.for_each_point(visit)),
         }
     }
+
+    /// Same geometry with each point replaced, or the first error of the function.
+    ///
+    /// The result may not be valid, even if this geometry is. Rings stay closed.
+    ///
+    /// ```
+    /// use geom_core::{Geometry, Point, Polygon, Triangle};
+    ///
+    /// let t = Triangle::new(Point::new([0_i32, 0]), Point::new([1, 0]), Point::new([0, 1]));
+    /// let far = Geometry::from(Polygon::from(t)).try_map_points(&mut |p| {
+    ///     let x = p.x().checked_add(i32::MAX).ok_or("too far")?;
+    ///     Ok(Point::new([x, p.y()]))
+    /// });
+    /// assert_eq!(far, Err("too far"));
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Those of the function.
+    pub fn try_map_points<U: Copy, E>(
+        &self,
+        replace: &mut impl FnMut(Point2<T>) -> Result<Point2<U>, E>,
+    ) -> Result<Geometry<U>, E> {
+        if let Self::GeometryCollection(g) = self {
+            let parts = g.0.iter().map(|g| g.try_map_points(replace));
+            let parts = parts.collect::<Result<_, _>>()?;
+            return Ok(GeometryCollection(parts).into());
+        }
+        let mut all = |points: &[Point2<T>]| -> Result<Vec<_>, E> {
+            points.iter().map(|p| replace(*p)).collect()
+        };
+        Ok(match self {
+            Self::Point(g) => Geometry::Point(replace(*g)?),
+            Self::LineString(g) => map_line(g, &mut all)?.into(),
+            Self::Polygon(g) => map_polygon(g, &mut all)?.into(),
+            Self::MultiPoint(g) => MultiPoint(all(&g.0)?).into(),
+            Self::MultiLineString(g) => {
+                let lines = g.0.iter().map(|g| map_line(g, &mut all));
+                MultiLineString(lines.collect::<Result<_, _>>()?).into()
+            }
+            Self::MultiPolygon(g) => {
+                let polygons = g.0.iter().map(|g| map_polygon(g, &mut all));
+                MultiPolygon(polygons.collect::<Result<_, _>>()?).into()
+            }
+            Self::GeometryCollection(_) => unreachable!("above"),
+        })
+    }
+}
+
+fn map_line<T, U, E>(
+    line: &LineString<T>,
+    all: &mut impl FnMut(&[Point2<T>]) -> Result<Vec<Point2<U>>, E>,
+) -> Result<LineString<U>, E> {
+    let points = all(&line.points)?;
+    Ok(LineString { points })
+}
+
+fn map_polygon<T, U: Copy, E>(
+    polygon: &Polygon<T>,
+    all: &mut impl FnMut(&[Point2<T>]) -> Result<Vec<Point2<U>>, E>,
+) -> Result<Polygon<U>, E> {
+    let rings = polygon.rings.iter().map(|ring| {
+        // The last point is the first one.
+        let (_, open) = ring
+            .points
+            .split_last()
+            .unwrap_or_else(|| unreachable!("4 points"));
+        let mut points = all(open)?;
+        points.push(points[0]);
+        Ok(LinearRing { points })
+    });
+    let rings = rings.collect::<Result<_, _>>()?;
+    Ok(Polygon { rings })
 }
 
 impl<T> From<Point2<T>> for Geometry<T> {

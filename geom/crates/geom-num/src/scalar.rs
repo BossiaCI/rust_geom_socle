@@ -219,6 +219,22 @@ pub trait Float: Real {
     fn atan2(self, x: Self) -> Self;
 
     #[must_use]
+    fn exp(self) -> Self;
+    #[must_use]
+    fn ln(self) -> Self;
+    #[must_use]
+    fn sinh(self) -> Self;
+    #[must_use]
+    fn cosh(self) -> Self;
+    #[must_use]
+    fn tanh(self) -> Self;
+    #[must_use]
+    fn asinh(self) -> Self;
+    #[must_use]
+    fn atanh(self) -> Self;
+    #[must_use]
+    fn cbrt(self) -> Self;
+    #[must_use]
     fn floor(self) -> Self;
     #[must_use]
     fn ceil(self) -> Self;
@@ -260,9 +276,9 @@ macro_rules! impl_float {
 }
 
 #[cfg(any(feature = "std", feature = "libm"))]
-impl_float!(f32, sqrt sin cos tan asin acos atan floor ceil round);
+impl_float!(f32, sqrt sin cos tan asin acos atan exp ln sinh cosh tanh asinh atanh cbrt floor ceil round);
 #[cfg(any(feature = "std", feature = "libm"))]
-impl_float!(f64, sqrt sin cos tan asin acos atan floor ceil round);
+impl_float!(f64, sqrt sin cos tan asin acos atan exp ln sinh cosh tanh asinh atanh cbrt floor ceil round);
 
 /// Bounds of most floating-point algorithms, under one name (ADR-012).
 pub trait GeomFloat: Float + ExactPredicates {}

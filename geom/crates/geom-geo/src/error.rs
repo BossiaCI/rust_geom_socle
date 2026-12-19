@@ -14,6 +14,20 @@ pub enum Error {
         /// Number of coordinates received.
         actual: usize,
     },
+    /// A latitude must be between −90° and 90°, and other numbers finite.
+    InvalidCoordinate,
+    /// The radius must be between 1 m and 10⁹ m, and the flattening between 0 and 1/100.
+    InvalidEllipsoid,
+    /// A parameter of the projection is out of range.
+    InvalidProjection,
+    /// The point is where the formulas do not hold, such as outside the map.
+    OutsideDomain,
+    /// The code is not that of a known coordinate system.
+    UnknownCrs,
+    /// The registry has no transformation of this datum to WGS 84.
+    UnknownShift,
+    /// The iterations do not lead to a result.
+    NoConvergence,
 }
 
 impl fmt::Display for Error {
@@ -25,6 +39,15 @@ impl fmt::Display for Error {
                     "{expected} Z or M coordinates are required, got {actual}"
                 )
             }
+            Self::InvalidCoordinate => {
+                f.write_str("a latitude is beyond 90°, or a coordinate is not finite")
+            }
+            Self::InvalidEllipsoid => f.write_str("the ellipsoid is too large, small or flat"),
+            Self::InvalidProjection => f.write_str("a parameter of the projection is out of range"),
+            Self::OutsideDomain => f.write_str("the point is outside the domain of the formulas"),
+            Self::UnknownCrs => f.write_str("the coordinate system is not known"),
+            Self::UnknownShift => f.write_str("no transformation to WGS 84 is known"),
+            Self::NoConvergence => f.write_str("the iterations do not converge"),
         }
     }
 }

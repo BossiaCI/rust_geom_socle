@@ -52,6 +52,10 @@ When a CC BY file, or a product made from it, is distributed, show together ([CC
 
 Example: "Administrative boundaries CIV-ADM1: World Bank Group, OCHA Côte d'Ivoire, via geoBoundaries, CC BY 4.0, simplified."
 
+## EPSG registry
+
+`geom-geo` contains a part of the [EPSG Geodetic Parameter Dataset](https://epsg.org), owned by IOGP, under its [terms of use](https://epsg.org/terms-of-use.html): free, also in commercial software, if the dataset itself is not what is sold. The owner must be named, and users told about these terms. Units are changed to degrees and meters, and rotations to the position vector convention, with the same results. The data come as is, without any warranty.
+
 ## Thingi10K, per file
 
 Topology computed after merging identical vertices. χ is the Euler characteristic (V − E + F).

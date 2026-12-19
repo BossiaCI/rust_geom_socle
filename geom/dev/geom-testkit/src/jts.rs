@@ -3,12 +3,10 @@
 //!
 //! The files are not in the repository (ADR-010). To download them: `scripts/fetch-data jts`.
 
-use std::io::ErrorKind;
-use std::path::PathBuf;
-use std::{env, fs};
-
 use geom_core::Geometry;
 use geom_io::{wkb, wkt};
+
+use crate::read_data;
 
 /// Operation of a test case, with its expected result.
 #[derive(Debug, Clone)]
@@ -25,14 +23,6 @@ pub struct Case {
     pub scale: Option<f64>,
     /// Expected result.
     pub expected: String,
-}
-
-fn folder() -> PathBuf {
-    let cache = env::var_os("GEOM_DATA_DIR").map_or_else(
-        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../data/cache"),
-        PathBuf::from,
-    );
-    cache.join("jts")
 }
 
 /// Sorted names of the files of a folder, as [`cases`] takes them. They come from the manifest,
@@ -55,15 +45,11 @@ pub fn files(folder: &str) -> Vec<String> {
 /// With the `GEOM_REQUIRE_DATA` environment variable, missing files are an error: for CI.
 #[must_use]
 pub fn cases(files: &[&str], operation: &str) -> Option<Vec<Case>> {
-    let folder = folder();
-    let is_required = env::var_os("GEOM_REQUIRE_DATA").is_some();
     let mut cases = Vec::new();
     for file in files {
-        let text = match fs::read_to_string(folder.join(file)) {
-            // The download may have stopped before the end.
-            Err(e) if e.kind() == ErrorKind::NotFound && !is_required => return None,
-            result => result.expect("a file of the suite"),
-        };
+        // The download may have stopped before the end.
+        let text = read_data(&format!("jts/{file}"))?;
+        let text = String::from_utf8(text).expect("UTF-8");
         let document = roxmltree::Document::parse(&text).expect("valid XML");
         let model = document
             .descendants()

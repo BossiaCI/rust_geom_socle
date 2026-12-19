@@ -334,6 +334,19 @@ Reporté hors du périmètre garanti : squelette droit, Delaunay par division r�
 - Karney : écart avec les données de test officielles de GeographicLib inférieur à 15 nm.
 - `cargo semver-checks` mis en place et passant. `geom 0.1.0` publié.
 
+**Avancement**
+- J7a : `Ellipsoid` et `Geodesic` (distance, azimuts, point d'arrivée, longueur, aire), portés de GeographicLib pour les ellipsoïdes proches de la Terre ; `haversine` et `vincenty`.
+  - Données officielles, 500 000 cas : écart maximal de 7,5 nm pour le problème inverse et de 12,5 nm pour le problème direct. **Critère atteint.**
+  - Vitesse : 0,5 µs pour l'inverse et 0,2 µs pour le direct, comme la bibliothèque C (Apple M3 Pro).
+  - Vincenty reste à moins de 0,1 mm, mais ne converge pas pour des points presque opposés : une erreur le signale.
+- J7b à J7d : `Datum`, `Helmert` (7 paramètres) et `molodensky` ; `Projection` (Mercator, Web Mercator, transverse de Mercator et UTM, Lambert conique conforme, équirectangulaire) ; `Crs` par code EPSG, avec conversion de géométries entières.
+  - 92 systèmes géographiques, 221 cartes nationales et 151 transformations de datum, extraits du registre EPSG par `scripts/generate-epsg.py`, plus les systèmes mondiaux (4326, 3857, 3395, 4087, UTM).
+  - Écart avec PROJ 9.3 : 0,14 mm au plus sur 1 028 points d'Afrique et des zones UTM, et 0,10 mm sur 453 changements de datum. Aller-retour : moins de 1 µm. **Critère atteint.**
+  - Transverse de Mercator, données de référence de Karney : 4 nm jusqu'à 40° du méridien central, 6 µm à 60° (limite acceptée).
+  - Non pris en charge : projection oblique de Laborde (Madagascar), méridien de Paris, grilles de décalage (NTv2). Les codes 29738 et 29739 (UTM 38S et 39S) couvrent Madagascar.
+- J7e : guide d'architecture (`geom/ARCHITECTURE.md`), README et documentation de la façade. La CI construit les paquets comme pour crates.io, et `cargo semver-checks` compare l'API à la dernière version dès qu'une étiquette `geom-v*` existe.
+  - Reste à faire : choisir le nom publié (`geom` est déjà pris sur crates.io), passer en 0.1.0, publier.
+
 → **Passage B → C** : release 0.1 publiée et utilisable pour prototyper la carte et le SIG.
 
 ---
