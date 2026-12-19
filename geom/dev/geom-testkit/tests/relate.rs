@@ -7,7 +7,7 @@ use geom_algo::{
 };
 use geom_core::num::{Orientation, orient2d};
 use geom_core::{
-    Aabb, Area, Geometry, LineString, LinearRing, Location, MultiLineString, MultiPoint,
+    Aabb, Area, Contains, Geometry, LineString, LinearRing, Location, MultiLineString, MultiPoint,
     MultiPolygon, Point, Polygon, Vector,
 };
 use geom_testkit::{jts, polygon};
@@ -220,7 +220,7 @@ proptest! {
         let relation = a.relate(&b).unwrap();
         let common = a.intersection(&b).unwrap().area();
         prop_assert_eq!(relation.get(Location::Inside, Location::Inside).is_some(), common > 0.0);
-        prop_assert_eq!(relation.is_contains(), (common - b.area()).abs() < 1e-9 && a.difference(&b).unwrap().area() > 0.0 && b.difference(&a).unwrap().0.is_empty());
+        prop_assert_eq!(relation.is_contains(), (common - b.area()).abs() < 1e-9 && b.difference(&a).unwrap().0.is_empty());
         prop_assert!(a.relate(&a).unwrap().is_equal_topo());
         prop_assert_eq!(a.relate(&a).unwrap().to_string(), "2FFF1FFF2");
     }
@@ -241,6 +241,26 @@ fn is_valid_together(geometry: &Geometry<f64>) -> bool {
     }
     !matches!(geometry, Geometry::GeometryCollection(_))
         || MultiPolygon(polygons(geometry)).is_valid()
+}
+
+/// Whether a geometry has lines and polygons, which `relate` refuses.
+fn is_mixed(geometry: &Geometry<f64>) -> bool {
+    /// Whether it has lines, and polygons. A line with a single place is a point.
+    fn parts(geometry: &Geometry<f64>) -> [bool; 2] {
+        let is_line = |g: &LineString<f64>| g.points().iter().any(|p| *p != g.points()[0]);
+        match geometry {
+            Geometry::LineString(g) => [is_line(g), false],
+            Geometry::MultiLineString(g) => [g.0.iter().any(is_line), false],
+            Geometry::Polygon(g) => [false, g.exterior().is_some()],
+            Geometry::MultiPolygon(g) => [false, g.0.iter().any(|g| g.exterior().is_some())],
+            Geometry::GeometryCollection(g) => {
+                let all = g.0.iter().map(parts);
+                all.fold([false; 2], |[a, b], [c, d]| [a | c, b | d])
+            }
+            _ => [false; 2],
+        }
+    }
+    parts(geometry) == [true; 2]
 }
 
 /// Cases where the result of JTS is not ours, and why.
@@ -294,14 +314,13 @@ fn relations_of_jts() {
                 invalid += 1;
                 continue;
             }
-            let relation = match a.relate(&b) {
-                Ok(relation) => relation,
-                Err(Error::MixedCollection) => {
-                    mixed += 1;
-                    continue;
-                }
-                Err(e) => panic!("{e}: {}", case.name),
-            };
+            if is_mixed(&a) || is_mixed(&b) {
+                assert_eq!(a.relate(&b), Err(Error::MixedCollection), "{}", case.name);
+                mixed += 1;
+                continue;
+            }
+            let relation = a.relate(&b);
+            let relation = relation.unwrap_or_else(|e| panic!("{e}: {}", case.name));
             let pattern = case.parameter.as_deref().unwrap_or_default();
             let actual = predicate.map_or_else(|| relation.matches(pattern), |f| f(&relation));
             count += 1;
@@ -357,4 +376,32 @@ fn surfaces_and_lines_do_not_mix() {
     assert_eq!(square.relate(&nan), Err(Error::OutsideDomain));
     let empty = MultiPolygon::<f64>(vec![]);
     assert_eq!(square.relate(&empty).unwrap().to_string(), "FF2FF1FF2");
+}
+
+/// Nested lines that share many points, crossed by others at some of their ends.
+#[test]
+fn many_lines_over_each_other() {
+    let line = |a: [f64; 2], b: [f64; 2]| LineString::new([a, b].map(Point::new).to_vec()).unwrap();
+    let nested = |shift: f64| {
+        let ends = (1..60).map(|i| f64::from(i) * 2.0 + shift);
+        let along = ends.clone().map(|x| line([-x, 0.0], [x, 0.0]));
+        let across = ends.map(|x| line([x, -x], [x, 1.0]));
+        MultiLineString(along.chain(across).collect())
+    };
+    let (a, b) = (nested(0.0), nested(1.0));
+    let relation = a.relate(&b).unwrap();
+    assert_eq!(relation.to_string(), "1010F0102");
+    assert_eq!(b.relate(&a).unwrap(), relation.transposed());
+}
+
+#[test]
+fn point_on_a_side_of_its_collection() {
+    let square = Polygon::from(Aabb::from_corners(
+        Point::new([0.0, 0.0]),
+        Point::new([2.0, 2.0]),
+    ));
+    let p = Point::new([1.0, 0.0]);
+    let both = geom_core::GeometryCollection(vec![square.into(), p.into()]);
+    assert_eq!(both.relate(&p).unwrap().to_string(), "FF20F1FF2");
+    assert_eq!(both.locate(&p), Some(Location::Inside));
 }
