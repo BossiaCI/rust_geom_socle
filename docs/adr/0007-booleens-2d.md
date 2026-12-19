@@ -23,7 +23,7 @@ Option 4.
 
 - Martínez-Rueda-Feito sur le graphe planaire de `geom-topo`, avec les prédicats exacts de l'ADR-0002.
 - `PrecisionModel` à la manière de JTS :
-  - `Floating` : pas d'arrondi ;
+  - `Floating` : pas de grille, chaque nouveau point est arrondi au nombre flottant proche. Si les arrondis créent encore des croisements après 8 passes, tous les points sont arrondis sur une grille très fine ;
   - `Fixed { scale }` : arrondi des sommets construits sur une grille (snap rounding), ce qui garantit des sorties valides.
 - Validation :
   - jeux de tests XML de JTS, téléchargés en CI sans être copiés dans le dépôt (ADR-0010) ;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Intersection of two segments.
 
-use geom_core::num::{ExactPredicates, Orientation, Real};
+use geom_core::num::{ExactPredicates, Orientation, Predicate, Real};
 use geom_core::{Aabb, Point, Point2, Segment};
 
 use crate::exact::{by_position, in_domain, orient};
@@ -91,12 +91,24 @@ fn overlap<T: Real>(s: &Segment<T>, t: &Segment<T>) -> SegmentIntersection<T> {
     }
 }
 
-fn crossing<T: Real>(s: &Segment<T>, t: &Segment<T>, common: &Aabb<T>) -> Point2<T> {
+fn crossing<T: Real + ExactPredicates>(
+    s: &Segment<T>,
+    t: &Segment<T>,
+    common: &Aabb<T>,
+) -> Point2<T> {
     // On the shortest segment, where rounding errors are smaller.
     let size = |s: &Segment<T>| s.to_vector().max_norm();
     let (s, t) = if size(s) <= size(t) { (s, t) } else { (t, s) };
     let [a, b, c, d] = [s.start, s.end, t.start, t.end].map(|p| p.to_array());
     let p = T::line_crossing(a, b, c, d);
-    let clamp = |i: usize| p[i].max(common.min()[i]).min(common.max()[i]);
-    Point::new([clamp(0), clamp(1)])
+    Point::new([0, 1].map(|i| {
+        let x = p[i].max(common.min()[i]).min(common.max()[i]);
+        // Within the box, only numbers close to zero are outside the domain, and the box then
+        // contains zero.
+        if x.is_in_domain(Predicate::Orient2d) {
+            x
+        } else {
+            T::zero()
+        }
+    }))
 }

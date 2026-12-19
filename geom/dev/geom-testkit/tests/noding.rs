@@ -269,3 +269,24 @@ fn inputs_that_are_refused() {
     );
     assert_eq!(segment_intersections(&[nan]), None);
 }
+
+/// New points stay in the domain of the predicates, or an error says that they cannot.
+#[test]
+fn parts_at_the_limits_of_the_domain() {
+    let (l, u) = (2.0_f64.powi(-485), 2.0_f64.powi(-537));
+    let segment = |a, b| Segment::new(Point::new(a), Point::new(b));
+    let cross = [
+        segment([-l, -l], [l, l]),
+        segment([-l, l], [l + 4.0 * u, -l]),
+    ];
+    let parts = split_at_intersections(&cross, PrecisionModel::Floating).unwrap();
+    assert_eq!(parts.len(), 4);
+    assert_eq!(parts[0].segment.end, Point::new([0.0, 0.0]));
+
+    let long = Segment::new(Point::new([0.0, 0.0]), Point::new([f32::MAX, 0.0]));
+    let scale = f32::from_bits(0x0038_0000);
+    assert_eq!(
+        split_at_intersections(&[long], PrecisionModel::Fixed { scale }),
+        Err(Error::OutsideDomain)
+    );
+}

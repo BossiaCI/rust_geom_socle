@@ -171,6 +171,14 @@ fn split_on_grid<T: Real + ExactPredicates>(
         let s = part.segment;
         part.segment = Segment::new(grid.to_units(s.start), grid.to_units(s.end));
     }
+    // A coordinate close to the largest number may be rounded beyond it.
+    if !in_domain(
+        parts
+            .iter()
+            .flat_map(|p| [&p.segment.start, &p.segment.end]),
+    ) {
+        return Err(Error::OutsideDomain);
+    }
     Ok(parts)
 }
 

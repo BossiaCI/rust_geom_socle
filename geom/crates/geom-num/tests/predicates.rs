@@ -657,3 +657,22 @@ proptest! {
         prop_assert_eq!(incircle(b, a, c, d), swapped);
     }
 }
+
+#[test]
+fn line_crossing_of_extreme_lines() {
+    // Far from both segments: the distances of `a` and `b` are the same once rounded.
+    let d = [2.0, 1.0 + f64::EPSILON];
+    let p = f64::line_crossing([0.0, 0.0], [1.0, 0.0], [0.0, 1.0], d);
+    assert_eq!(p, [-(2.0_f64.powi(53)), 0.0]);
+    // Determinants as small as numbers can be.
+    let (l, u) = (2.0_f64.powi(-485), 2.0_f64.powi(-537));
+    let n = 2.0_f64.powi(50);
+    let b = [l + n * u, l + (n - 1.0) * u];
+    let [x, y] = f64::line_crossing([l, l], b, [l + u, l + u], [b[0] - u, b[1] - u]);
+    let middle = l + n / 2.0 * u;
+    assert!((x - middle).abs() <= 2.0 * u && (y - middle).abs() <= 2.0 * u);
+    // And as large.
+    let m = 2.0_f64.powi(510);
+    let p = f64::line_crossing([-m, -m], [m, m], [-m, m], [m, -m]);
+    assert_eq!(p, [0.0, 0.0]);
+}

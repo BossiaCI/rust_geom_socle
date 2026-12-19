@@ -93,11 +93,11 @@ fn orient2d_exact(a: [f64; 2], b: [f64; 2], c: [f64; 2], magnitude: f64) -> Orde
 
 /// Point where the line through `a` and `b` crosses the one through `c` and `d`.
 pub(crate) fn line_crossing([a, b, c, d]: [[f64; 2]; 4]) -> [f64; 2] {
-    // Distances to the second line, with the same unit. Rounded once from the exact value, so
-    // that nearly parallel lines lose no digits.
-    let distance = |p: [f64; 2]| minor(differences(c, p), differences(d, p)).estimate() / 2.0;
+    // Distances to the second line, with the same unit, and their difference. Each is rounded
+    // once from the exact value, so that nearly parallel lines lose no digits.
+    let distance = |p: [f64; 2]| minor(differences(c, p), differences(d, p)).estimate();
     let (from_a, from_b) = (distance(a), distance(b));
-    let total = from_a - from_b;
+    let total = minor(differences(b, a), differences(d, c)).estimate();
     // From the closest end.
     let (start, end, t) = if from_a.abs() <= from_b.abs() {
         (a, b, from_a / total)
