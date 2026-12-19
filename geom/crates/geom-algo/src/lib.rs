@@ -7,12 +7,13 @@
 //!   [`segment_intersections`], of many.
 //! - [`split_at_intersections`]: parts that do not cross, with a [`PrecisionModel`].
 //! - [`BooleanOps`]: union, intersection and differences of polygons; [`union_all`].
+//! - [`Relate`]: topological relations (DE-9IM) between two geometries of any types.
 //! - [`convex_hull`], [`triangulate`].
 //! - [`Simplify`]: fewer points. [`ClipByRect`]: the part inside a box.
 //! - [`Validate`]: OGC validity, with the kind and place of each problem.
 //! - [`hausdorff_distance`], [`frechet_distance`].
 //!
-//! Intersections, hulls, triangulations, clipping and validation decide with exact predicates:
+//! Intersections, hulls, triangulations, clipping, relations and validation decide with exact predicates:
 //! rounding only affects the coordinates of new points. Simplification and distances between
 //! lists compare rounded measures.
 //!
@@ -33,6 +34,7 @@ mod exact;
 mod hull;
 mod intersection;
 mod noding;
+mod relate;
 mod simplify;
 mod triangulate;
 mod validate;
@@ -44,6 +46,7 @@ pub use error::Error;
 pub use hull::{SidePoints, convex_hull};
 pub use intersection::{SegmentIntersection, segment_intersection};
 pub use noding::{PrecisionModel, SegmentPart, segment_intersections, split_at_intersections};
+pub use relate::{IntersectionMatrix, Relate};
 pub use simplify::Simplify;
 pub use triangulate::triangulate;
 pub use validate::{Validate, ValidationError, ValidationErrorKind};

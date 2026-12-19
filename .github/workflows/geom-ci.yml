@@ -126,9 +126,9 @@ jobs:
         env:
           PROPTEST_CASES: 10000
       # Exit criterion of milestone J6.
-      - name: Boolean operations and planar graphs, 10 000 cases each, and the JTS test suite
+      - name: Boolean operations, relations and planar graphs, 10 000 cases each, and the JTS test suite
         if: matrix.os == 'ubuntu-latest'
-        run: cargo test --release -p geom-testkit --test noding --test boolean
+        run: cargo test --release -p geom-testkit --test noding --test boolean --test relate
         env:
           PROPTEST_CASES: 10000
           GEOM_REQUIRE_DATA: 1
