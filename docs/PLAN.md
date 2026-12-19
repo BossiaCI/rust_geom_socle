@@ -289,6 +289,10 @@ C'est le jalon le plus risqué. Il est découpé en sous-jalons, chacun avec une
   - JTS, cas de robustesse issus de GEOS, PostGIS et QGIS : 2 036 sur 2 036 donnent des résultats valides, aux aires cohérentes.
   - Ensembles de cases d'un damier : aire et nombre de polygones exacts. Paires aléatoires : validité, aires et appartenance de points.
   - Reste à faire : points et lignes dans les opérations, et fuzzing de 24 heures.
+- J6d : `Relate` et `IntersectionMatrix`. Aucun point n'est construit : l'ordre des arêtes autour de chaque rencontre suffit, donc le résultat est exact.
+  - JTS : 5 709 cas sur 5 711 concordent. Les deux autres sont des choix expliqués dans le test : un point à 4·10⁻¹⁷ du bord, et une ligne de longueur nulle.
+  - JTS, cas non comparés : 220 collections dont les polygones se chevauchent ou partagent un côté (JTS en prend l'union), 24 collections qui mêlent lignes et polygones (refusées par une erreur), 56 géométries que nos types ne représentent pas.
+  - Ensembles de cases, côtés et points d'un damier : matrices exactes.
 - En mode flottant, si les arrondis créent sans cesse de nouveaux croisements (droites presque confondues), une grille très fine prend le relais : 2⁴⁶ pas au moins pour la plus grande coordonnée. Même principe que la dernière étape de JTS OverlayNGRobust.
 
 Reporté hors du périmètre garanti : squelette droit, Delaunay par division récursive.
