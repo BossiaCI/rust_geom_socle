@@ -257,6 +257,26 @@ proptest! {
     }
 
     #[test]
+    fn crossings_do_not_depend_on_the_part_of_the_segment(
+        (a, step) in ((-50..50_i32, -50..50_i32), (1..20_i32, -20..20_i32)),
+        (i, j, count) in (0..5_i32, 1..5_i32, 1..5_i32),
+        t in 0.0..1.0,
+    ) {
+        // Exactly on one line.
+        let at = |k: i32| Point::new([a.0 + k * step.0, a.1 + k * step.1].map(|x| f64::from(x) / 8.0));
+        let (whole, part) = ((at(0), at(i + j + count)), (at(i), at(i + j)));
+        let x = part.0.x() * (1.0 - t) + part.1.x() * t;
+        prop_assume!(part.0.x() < x && x < part.1.x());
+        let right = Aabb::from_corners(Point::new([x, -1e3]), Point::new([1e3, 1e3]));
+        let start = |a, b| LineString::new(vec![a, b]).unwrap().clip_by_rect(&right).unwrap().0[0].points()[0];
+        let end = |a, b| LineString::new(vec![a, b]).unwrap().clip_by_rect(&right).unwrap().0[0].points()[1];
+        let expected = start(whole.0, whole.1);
+        prop_assert_eq!(start(part.0, part.1), expected);
+        prop_assert_eq!(end(part.1, part.0), expected);
+        prop_assert!((expected.y() - whole.0.lerp(whole.1, (x - whole.0.x()) / (whole.1.x() - whole.0.x())).y()).abs() < 1e-12);
+    }
+
+    #[test]
     fn clipping_lines_keeps_the_length(points in vec(point(10.0), 2..20), (u, v) in (point(8.0), point(8.0))) {
         let line = LineString::new(points).unwrap();
         let x = u.x();

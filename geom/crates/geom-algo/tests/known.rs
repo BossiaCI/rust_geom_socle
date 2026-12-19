@@ -560,3 +560,64 @@ fn simplification_measures_precisely() {
     assert_eq!(space.simplify_by_area(2.8), space);
     assert_eq!(space.simplify_by_area(2.9).points().len(), 2);
 }
+
+#[test]
+fn clipping_finds_the_same_points_from_any_part_of_a_side() {
+    let clip = |p: &Polygon<f64>, a, b| {
+        let parts = p.clip_by_rect(&rect(a, b)).unwrap();
+        assert_eq!(parts.validate(), vec![]);
+        parts
+    };
+    let has = |parts: &MultiPolygon<f64>, p| {
+        let mut rings = parts.0.iter().flat_map(Polygon::rings);
+        rings.any(|r| r.points().contains(&p))
+    };
+    // The estimate of the position along the segment is 1.
+    let long = line(&[[-2.0_f64.powi(54), 2.0_f64.powi(54)], [1.0, 0.0]]);
+    let part = long.clip_by_rect(&rect([0.0, -2.0], [1.0, 2.0])).unwrap();
+    let y = part.0[0].points()[0].y();
+    assert!((y - 1.0).abs() < 1e-15, "{y}");
+
+    // A hole touches the side that is cut, exactly at the cut.
+    let exterior = [[0.0, 6.0], [5.0, 11.0], [5.0, 16.0], [0.0, 11.0]];
+    let hole = ring(&[[1.0, 7.0], [2.0, 10.0], [3.0, 10.0]]);
+    let parts = clip(
+        &polygon(&[ring(&exterior), hole.clone()]),
+        [1.0, 0.0],
+        [6.0, 20.0],
+    );
+    assert!(has(&parts, pt(1.0, 7.0)));
+    assert!((parts.area() - (20.0 - hole.area())).abs() < 1e-12);
+    // The same side, whole or with one more point.
+    let with_point = [[0.0, 6.0], [2.0, 8.0], [5.0, 11.0], [0.0, 1.0]];
+    for points in [exterior, with_point] {
+        assert!(has(
+            &clip(&polygon(&[ring(&points)]), [1.0, 0.0], [6.0, 20.0]),
+            pt(1.0, 7.0)
+        ));
+    }
+
+    // Crosses x = 0 just above y = 1, then y = 1 much farther.
+    let e = f64::EPSILON;
+    let triangle = polygon(&[ring(&[[-2.0, 1.0 + e], [2.0, 1.0 - e / 2.0], [2.0, 3.0]])]);
+    let below = clip(&triangle, [0.0, 0.0], [2.0, 1.0]);
+    let above = clip(&triangle, [0.0, 1.0], [2.0, 3.0]);
+    let points = above.0[0].rings()[0].points();
+    let seam = points
+        .iter()
+        .find(|p| p.y() == 1.0 && p.x() > 0.0 && p.x() < 2.0)
+        .unwrap();
+    assert!((seam.x() - 2.0 / 3.0).abs() < 1e-15);
+    assert!(below.0.is_empty() || has(&below, *seam));
+}
+
+#[test]
+fn simplification_with_very_different_sizes() {
+    let keeps = |points: [[f64; 2]; 3], simple: LineString<f64>| simple == line(&points);
+    let flat = [[0.0, 0.0], [5e307, 1e-100], [1e308, 0.0]];
+    assert!(keeps(flat, line(&flat).simplify(1e-101)));
+    assert!(!keeps(flat, line(&flat).simplify(1.1e-100)));
+    let short = [[1e308, 0.0], [1e308, 1e-100], [-1e308, 1e308]];
+    assert!(keeps(short, line(&short).simplify_by_area(0.9e208)));
+    assert!(!keeps(short, line(&short).simplify_by_area(1.1e208)));
+}

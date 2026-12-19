@@ -19,8 +19,9 @@ pub enum SidePoints {
 
 /// Convex hull, counterclockwise from the leftmost point. The first point is not repeated.
 ///
-/// If all points are aligned, the result is the two ends with [`SidePoints::Skip`], and every
-/// distinct point in order with [`SidePoints::Include`]. `None` if a coordinate is
+/// Empty if there are no points, and a single point if they are all equal. If they are aligned,
+/// the result is the two ends with [`SidePoints::Skip`], and every distinct point in order with
+/// [`SidePoints::Include`]. `None` if a coordinate is
 /// outside the domain of [`orient2d`](geom_core::num::orient2d). Exact; in O(n log n)
 /// (Andrew's monotone chain).
 ///

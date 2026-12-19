@@ -14,7 +14,8 @@ use geom_core::{LineString, LinearRing, MultiLineString, MultiPolygon, Point, Po
 /// ring is simplified alone: results may cross themselves or each other. Holes reduced to
 /// fewer than three corners are removed, and so is a polygon whose outer ring is.
 ///
-/// Distances and areas are rounded before they are compared with the limit.
+/// Distances and areas are rounded before they are compared with the limit. Details may be lost
+/// if the sizes in one line differ by more than a factor of 10¹⁵⁰ (`f64`) or 10¹⁸ (`f32`).
 pub trait Simplify<T>: Sized {
     /// Douglas–Peucker: the original points stay within `tolerance` of the result. Best to
     /// keep the general position of lines.
@@ -111,7 +112,8 @@ fn distance_to_segment<T: Float, const N: usize>([a, b]: [Point<T, N>; 2], p: Po
             let size = v.max_norm();
             (if size > T::zero() { v / size } else { v }, size)
         };
-        let ((line, _), from_a, from_b) = (reduced(b - a), p - a, p - b);
+        let (from_a, from_b) = (p - a, p - b);
+        let (line, length) = reduced(b - a);
         if reduced(from_a).0.dot(line) <= T::zero() {
             return from_a.norm();
         }
@@ -119,8 +121,14 @@ fn distance_to_segment<T: Float, const N: usize>([a, b]: [Point<T, N>; 2], p: Po
             return from_b.norm();
         }
         // From the closest end, to lose fewer digits.
-        let (from_a, from_b) = (reduced(from_a), reduced(from_b));
-        let (side, size) = if from_a.1 < from_b.1 { from_a } else { from_b };
+        let is_a_closest = from_a.max_norm() < from_b.max_norm();
+        let side = if is_a_closest { from_a } else { from_b };
+        // Without divisions, if the products have all their digits.
+        let area = parallelogram(b - a, side);
+        if area.is_finite() && area * T::EPSILON >= T::MIN_POSITIVE {
+            return area / line.norm() / length;
+        }
+        let (side, size) = reduced(side);
         parallelogram(line, side) / line.norm() * size
     };
     let mut distance = compute([a, b, p]);
@@ -155,7 +163,14 @@ fn triangle_area<T: Float, const N: usize>(points: [Point<T, N>; 3]) -> T {
     if area.is_finite() {
         return area;
     }
-    // Something overflows, but maybe not the area: each axis is divided by its size.
+    // Something overflows, but maybe not the area. First the differences.
+    let four = T::one() + T::one() + T::one() + T::one();
+    let (u, v) = shortest(points.map(|p| p.map(|x| x / four)));
+    let area = parallelogram(u, v) * half;
+    if area.is_finite() {
+        return area * four * four;
+    }
+    // Then the products: each axis is divided by its size.
     let sizes: [T; N] = core::array::from_fn(|i| {
         let size = points.iter().fold(T::zero(), |m, p| m.max(p[i].abs()));
         if size > T::zero() { size } else { T::one() }
