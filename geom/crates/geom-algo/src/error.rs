@@ -17,6 +17,8 @@ pub enum Error {
     InvalidScale,
     /// Rounding always creates new crossings.
     TooManyPasses,
+    /// A collection has lines and polygons.
+    MixedCollection,
 }
 
 impl fmt::Display for Error {
@@ -27,6 +29,7 @@ impl fmt::Display for Error {
             Self::TooManyPoints => "too many points",
             Self::InvalidScale => "the scale of the grid is not a usable positive number",
             Self::TooManyPasses => "rounding always creates new crossings",
+            Self::MixedCollection => "a collection has lines and polygons",
         })
     }
 }

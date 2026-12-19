@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `geom-algo`: `segment_intersection`, `convex_hull`, `triangulate` (polygons with holes), `Simplify` (Douglas–Peucker and Visvalingam–Whyatt), `ClipByRect`, `Validate` (OGC validity), `hausdorff_distance` and `frechet_distance`.
 - `geom-core`: `IndexedMesh`, `Geometry::for_each_point`.
 - `geom-algo`: boolean operations on polygons, `BooleanOps` and `union_all`, with floating coordinates or on a grid (ADR-007).
+- `geom-algo`: `Relate` and `IntersectionMatrix`: DE-9IM matrix and named predicates, exact.
 - `geom-algo`: `segment_intersections`, and `split_at_intersections` with a `PrecisionModel` (floating or fixed grid with snap rounding).
 - `geom-topo`: `PlanarGraph`, with a value on each side of the edges.
 - `geom-num`: `Real::line_crossing`, accurate for nearly parallel lines; `Real::next_up` and `next_down`.

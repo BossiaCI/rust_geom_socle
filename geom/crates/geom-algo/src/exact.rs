@@ -31,6 +31,23 @@ pub(crate) fn by_position<T: PartialOrd>(a: &Point2<T>, b: &Point2<T>) -> Orderi
         .unwrap_or(Ordering::Equal)
 }
 
+/// Order of two points by direction from a center, counterclockwise from the positive x axis.
+pub(crate) fn by_angle<T: ExactPredicates>(
+    center: Point2<T>,
+    a: Point2<T>,
+    b: Point2<T>,
+) -> Ordering {
+    let is_in_second_half =
+        |p: Point2<T>| p.y() < center.y() || (p.y() == center.y() && p.x() < center.x());
+    is_in_second_half(a)
+        .cmp(&is_in_second_half(b))
+        .then_with(|| match orient(center, a, b) {
+            Orientation::CounterClockwise => Ordering::Less,
+            Orientation::Clockwise => Ordering::Greater,
+            Orientation::Collinear => Ordering::Equal,
+        })
+}
+
 /// Whether the direction from `p` to `q` is strictly to the left of the path `before`, `p`,
 /// `after`: inside, for a counterclockwise ring. `q` must not be on the path.
 pub(crate) fn is_left_of_corner<T: ExactPredicates>(

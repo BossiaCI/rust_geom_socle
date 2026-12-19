@@ -10,7 +10,7 @@ use geom_core::{
     MultiLineString, MultiPoint, MultiPolygon, Point2, Polygon, Segment, Vector, Vector2,
 };
 
-use crate::exact::{by_position, in_domain, orient};
+use crate::exact::{by_angle, by_position, in_domain, orient};
 use crate::triangulate::split_where_rings_touch;
 
 /// Part of a geometry inside a box.
@@ -542,16 +542,7 @@ fn turn_left_at<T: Real + ExactPredicates>(
     let arrivals = group.iter().map(|i| (points[previous[*i]], true, *i));
     let departures = group.iter().map(|i| (points[next[*i]], false, *i));
     let mut spokes: Vec<_> = arrivals.chain(departures).collect();
-    let is_below = |p: &Point2<T>| is_in_second_half(&center, p);
-    spokes.sort_by(|(a, ..), (b, ..)| {
-        is_below(a)
-            .cmp(&is_below(b))
-            .then_with(|| match orient(center, *a, *b) {
-                Orientation::CounterClockwise => Ordering::Less,
-                Orientation::Clockwise => Ordering::Greater,
-                Orientation::Collinear => Ordering::Equal,
-            })
-    });
+    spokes.sort_by(|(a, ..), (b, ..)| by_angle(center, *a, *b));
     let pairs = || spokes.iter().zip(spokes.iter().cycle().skip(1));
     // Arrivals and departures alternate, unless paths cross or share a side.
     if pairs().all(|(a, b)| a.1 != b.1) {
@@ -561,11 +552,6 @@ fn turn_left_at<T: Real + ExactPredicates>(
             }
         }
     }
-}
-
-/// Whether the direction from the center to the point is in the second half turn.
-fn is_in_second_half<T: Real>(center: &Point2<T>, p: &Point2<T>) -> bool {
-    p.y() < center.y() || (p.y() == center.y() && p.x() < center.x())
 }
 
 fn is_around<T: Real + ExactPredicates>(exterior: &Path<T>, hole: &Path<T>) -> bool {
