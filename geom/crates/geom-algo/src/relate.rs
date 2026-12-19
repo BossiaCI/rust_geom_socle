@@ -187,6 +187,9 @@ impl fmt::Debug for IntersectionMatrix {
 ///
 /// The boundary of a line is made of its ends, unless they meet: for a `MultiLineString`, the
 /// points where an odd number of lines end. Points have no boundary.
+///
+/// A collection is the union of its parts: a point of it on a side of one of its polygons is on
+/// the boundary. [`Contains`](geom_core::Contains) looks at each part, and finds such a point inside.
 pub trait Relate<T: Real + ExactPredicates> {
     /// Adds the parts of this geometry to a shape. Not to be called directly.
     #[doc(hidden)]
@@ -356,6 +359,22 @@ impl<T: Real + ExactPredicates> Shape<T> {
             })
     }
 
+    /// Edges that contain a point between their ends, with their highest end, sorted by its
+    /// direction: those on a same line follow each other.
+    fn edges_through(&self, p: Point2<T>) -> Vec<(Point2<T>, usize)> {
+        let is_through = |e: &Edge<T>| e.segment.start != p && e.segment.end != p;
+        let edges = self.edges_at(p).filter(|(_, e)| is_through(e));
+        let mut result: Vec<_> = edges
+            .map(|(i, e)| {
+                let Segment { start, end } = e.segment;
+                let is_down = by_position(&start, &end).is_gt();
+                (if is_down { start } else { end }, i)
+            })
+            .collect();
+        result.sort_unstable_by(|(q, _), (r, _)| by_angle(p, *q, *r));
+        result
+    }
+
     fn locate(&self, p: Point2<T>) -> Location {
         let contains = |list: &[Point2<T>]| list.binary_search_by(|q| by_position(q, &p)).is_ok();
         match self.edges_at(p).next() {
@@ -368,6 +387,10 @@ impl<T: Real + ExactPredicates> Shape<T> {
 
     /// For a point that is not on the outline.
     fn locate_in_surface(&self, p: Point2<T>) -> Location {
+        // Edges are all sides, or all parts of lines.
+        if !self.edges.first().is_some_and(|edge| edge.is_side) {
+            return Location::Outside;
+        }
         // Sides met by a horizontal ray to the right.
         let right = Point2::new([self.right.max(p.x()), p.y()]);
         let is_met = |edge: &&Edge<T>| {
@@ -378,7 +401,7 @@ impl<T: Real + ExactPredicates> Shape<T> {
             } else {
                 Orientation::Clockwise
             };
-            edge.is_side && (a.y() > p.y()) != is_up && orient(a, b, p) == expected
+            (a.y() > p.y()) != is_up && orient(a, b, p) == expected
         };
         let close = self.tree.query_aabb(Aabb::from_corners(p, right));
         let count = close.map(|(_, i)| &self.edges[*i]).filter(is_met).count();
@@ -501,8 +524,18 @@ impl<T: Real + ExactPredicates> Meetings<T> {
         if !result.crossings.is_empty() {
             let mut known = Vec::new();
             for p in &result.points {
-                for (i, _) in a.edges_at(*p) {
-                    known.extend(b.edges_at(*p).map(|(j, _)| [i, j]));
+                let (through_a, through_b) = (a.edges_through(*p), b.edges_through(*p));
+                let is_same = |(q, _): &(_, _), (r, _): &(_, _)| by_angle(*p, *q, *r).is_eq();
+                for along_a in through_a.chunk_by(is_same) {
+                    for along_b in through_b.chunk_by(is_same) {
+                        // Those on a same line do not cross, and may share many points.
+                        if is_same(&along_a[0], &along_b[0]) {
+                            continue;
+                        }
+                        for (_, i) in along_a {
+                            known.extend(along_b.iter().map(|(_, j)| [*i, *j]));
+                        }
+                    }
                 }
             }
             known.sort_unstable();
