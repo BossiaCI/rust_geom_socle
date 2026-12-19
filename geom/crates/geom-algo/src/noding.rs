@@ -149,7 +149,7 @@ pub fn split_at_intersections<T: Real + ExactPredicates>(
                 source,
             };
             let parts = segments.iter().enumerate().map(whole).collect();
-            match split_until_done(parts, find_new_points) {
+            match split_until_done(parts, find_new_points, |p| p) {
                 Err(Error::TooManyPasses) => split_on_grid(segments, Grid::fine(segments)),
                 result => result,
             }
@@ -166,7 +166,7 @@ fn split_on_grid<T: Real + ExactPredicates>(
         Ok(SegmentPart { segment, source })
     };
     let parts = segments.iter().enumerate().map(to_steps);
-    let mut parts = split_until_done(parts.collect::<Result<_, _>>()?, find_hot_pixels)?;
+    let mut parts = split_until_done(parts.collect::<Result<_, _>>()?, find_hot_pixels, round)?;
     for part in &mut parts {
         let s = part.segment;
         part.segment = Segment::new(grid.to_units(s.start), grid.to_units(s.end));
@@ -185,10 +185,18 @@ fn split_on_grid<T: Real + ExactPredicates>(
 /// Points to add, with the position of their segment.
 type Added<T> = Vec<(usize, Point2<T>)>;
 
+/// Divides parts at the points of `find` until there are none. `place` moves the ends where
+/// they may be.
 fn split_until_done<T: Real + ExactPredicates>(
     mut parts: Vec<SegmentPart<T>>,
     find: impl Fn(&[Segment<T>]) -> Added<T>,
+    place: impl Fn(Point2<T>) -> Point2<T>,
 ) -> Result<Vec<SegmentPart<T>>, Error> {
+    let is_placed = |p: &SegmentPart<T>| {
+        [p.segment.start, p.segment.end]
+            .iter()
+            .all(|p| place(*p) == *p)
+    };
     parts.retain(|part| part.segment.start != part.segment.end);
     for _ in 0..MAX_PASSES {
         // Parts with the same ends only count once, to always be divided at the same points.
@@ -207,7 +215,7 @@ fn split_until_done<T: Real + ExactPredicates>(
         edges.sort_unstable_by(compare);
         edges.dedup();
         let mut added = find(&edges);
-        if added.is_empty() {
+        if added.is_empty() && parts.iter().all(is_placed) {
             return Ok(parts);
         }
         added.sort_unstable_by(|(i, p), (j, q)| i.cmp(j).then_with(|| along(&edges[*i], p, q)));
@@ -221,7 +229,7 @@ fn split_until_done<T: Real + ExactPredicates>(
             let from = added.partition_point(|(i, _)| *i < rank);
             let count = added[from..].iter().take_while(|(i, _)| *i == rank).count();
             let points = added[from..from + count].iter().map(|(_, p)| *p);
-            let mut start = part.segment.start;
+            let mut start = place(part.segment.start);
             let mut add = |end| {
                 if start != end {
                     let segment = Segment::new(start, end);
@@ -234,7 +242,7 @@ fn split_until_done<T: Real + ExactPredicates>(
             } else {
                 points.rev().for_each(&mut add);
             }
-            add(part.segment.end);
+            add(place(part.segment.end));
         }
         parts = divided;
     }
@@ -282,7 +290,7 @@ fn along<T: Real>(s: &Segment<T>, p: &Point2<T>, q: &Point2<T>) -> Ordering {
 
 // --- Grid ---------------------------------------------------------------------------------
 
-/// Conversion to steps of the grid: integers small enough for halves to be exact.
+/// Conversion to steps of the grid: numbers small enough for halves to be exact.
 #[derive(Clone, Copy)]
 struct Grid<T> {
     scale: T,
@@ -321,7 +329,7 @@ impl<T: Real + ExactPredicates> Grid<T> {
         // Beyond, the result in units may move by more than 1/16 of a step.
         let eight = (T::one() + T::one()) * (T::one() + T::one()) * (T::one() + T::one());
         if steps.to_vector().max_norm() <= T::one() / (T::EPSILON * eight) {
-            Ok(round(steps))
+            Ok(steps)
         } else {
             Err(Error::OutsideDomain)
         }
@@ -352,7 +360,11 @@ fn round<T: Real>(p: Point2<T>) -> Point2<T> {
 /// attracts the segments that pass through it. The topology may only collapse, not change.
 fn find_hot_pixels<T: Real + ExactPredicates>(segments: &[Segment<T>]) -> Added<T> {
     let mut added = Vec::new();
-    let mut centers: Vec<_> = segments.iter().flat_map(|s| [s.start, s.end]).collect();
+    let ends: Vec<_> = segments
+        .iter()
+        .map(|s| [round(s.start), round(s.end)])
+        .collect();
+    let mut centers = ends.as_flattened().to_vec();
     for_each_intersection(segments, |i, j, common| {
         if let SegmentIntersection::Crossing(p) = common {
             let center = round(p);
@@ -372,16 +384,17 @@ fn find_hot_pixels<T: Real + ExactPredicates>(segments: &[Segment<T>]) -> Added<
         let around = Aabb::from_corners(around.min() - margin, around.max() + margin);
         for (pixel, ()) in tree.query_aabb(around) {
             let center = pixel.min();
-            if center != s.start && center != s.end && crosses_pixel(s, center) {
+            if crosses_pixel(s, center) {
                 added.push((i, center));
             }
         }
     }
+    added.retain(|(i, center)| !ends[*i].contains(center));
     added
 }
 
 /// Whether a segment passes through a cell, which contains its left and bottom sides only:
-/// each point of the plane is in a single cell. Exact for integer ends.
+/// each point of the plane is in a single cell. Exact if the center is on the grid.
 fn crosses_pixel<T: Real + ExactPredicates>(s: &Segment<T>, center: Point2<T>) -> bool {
     let half = T::one() / (T::one() + T::one());
     let (a, b) = if s.start.x() <= s.end.x() {

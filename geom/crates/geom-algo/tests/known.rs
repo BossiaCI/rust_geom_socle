@@ -4,8 +4,9 @@
 #![allow(clippy::float_cmp, clippy::std_instead_of_core, clippy::unwrap_used)] // Test code.
 
 use geom_algo::{
-    ClipByRect, Error, SegmentIntersection, SidePoints, Simplify, Validate, ValidationErrorKind,
-    convex_hull, frechet_distance, hausdorff_distance, segment_intersection, triangulate,
+    BooleanOp, BooleanOps, ClipByRect, Error, PrecisionModel, SegmentIntersection, SidePoints,
+    Simplify, Validate, ValidationErrorKind, convex_hull, frechet_distance, hausdorff_distance,
+    segment_intersection, triangulate, union_all,
 };
 use geom_core::{
     Aabb, Area, Contains, Geometry, GeometryCollection, IndexedMesh, LineString, LinearRing,
@@ -620,4 +621,53 @@ fn simplification_with_very_different_sizes() {
     let short = [[1e308, 0.0], [1e308, 1e-100], [-1e308, 1e308]];
     assert!(keeps(short, line(&short).simplify_by_area(0.9e208)));
     assert!(!keeps(short, line(&short).simplify_by_area(1.1e208)));
+}
+
+#[test]
+fn boolean_operations_on_special_cases() {
+    let floating = PrecisionModel::Floating;
+    let one = |p: &Polygon<f64>| MultiPolygon(vec![p.clone()]);
+    let a = polygon(&[square(0.0, 10.0)]);
+    // A hole that touches the outline at a corner stays a hole.
+    let corner = polygon(&[ring(&[[0.0, 0.0], [4.0, 2.0], [2.0, 4.0]])]);
+    let result = a.difference(&corner).unwrap();
+    assert_eq!(result.0.len(), 1);
+    assert_eq!((result.0[0].holes().len(), result.validate()), (1, vec![]));
+    // Holes in a hole, and a polygon inside it.
+    let frame = a.difference(&polygon(&[square(1.0, 9.0)])).unwrap();
+    let inner = polygon(&[square(2.0, 8.0), square(3.0, 7.0)]);
+    let nested = frame.union(&inner).unwrap();
+    assert_eq!((nested.0.len(), nested.area()), (2, 36.0 + 20.0));
+    assert!(nested.0.iter().all(|p| p.holes().len() == 1));
+    assert_eq!(
+        nested.union(&polygon(&[square(0.5, 9.5)])).unwrap().area(),
+        100.0
+    );
+    // Nothing in common but a side, or a corner.
+    for far in [
+        square(10.0, 20.0),
+        ring(&[[10.0, 2.0], [12.0, 2.0], [12.0, 5.0], [10.0, 5.0]]),
+    ] {
+        let b = polygon(&[far]);
+        assert_eq!(a.intersection(&b).unwrap().0, []);
+        assert_eq!(a.difference(&b).unwrap().area(), 100.0);
+    }
+    // Empty ones, and the direction of rings.
+    let empty = Polygon::<f64>::empty();
+    assert_eq!(a.union(&empty).unwrap(), one(&a));
+    assert_eq!(a.intersection(&empty).unwrap().0, []);
+    let reversed = polygon(&[a.rings()[0].clone().reversed()]);
+    assert_eq!(a.symmetric_difference(&reversed).unwrap().0, []);
+    assert_eq!(union_all::<f64>(&[], floating).unwrap().0, []);
+    // Reduced to nothing on the grid.
+    let grid = PrecisionModel::Fixed { scale: 0.01 };
+    assert_eq!(a.boolean(&empty, BooleanOp::Union, grid).unwrap().0, []);
+
+    let nan = polygon(&[ring(&[[0.0, 0.0], [1.0, 0.0], [NAN, 1.0]])]);
+    assert_eq!(a.union(&nan), Err(Error::OutsideDomain));
+    // The crossing is too close to zero for the predicates.
+    let m = 2.0_f64.powi(-485);
+    let thin = polygon(&[ring(&[[-1.0, -m], [3.0, 2.0 * m], [-1.0, 3.0 * m]])]);
+    let right = polygon(&[ring(&[[0.0, -1.0], [4.0, -1.0], [4.0, 1.0], [0.0, 1.0]])]);
+    assert_eq!(thin.intersection(&right).unwrap().validate(), vec![]);
 }
