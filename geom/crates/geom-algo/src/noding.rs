@@ -325,7 +325,14 @@ impl<T: Real + ExactPredicates> Grid<T> {
     }
 
     fn to_steps(self, p: Point2<T>) -> Result<Point2<T>, Error> {
-        let steps = p.map(|x| x * self.scale);
+        let steps = p.map(|x| x * self.scale).map(|x| {
+            // Too small for the predicates. The closest point of the grid is the same.
+            if x.abs() < T::one() && !x.is_in_domain(Predicate::Orient2d) {
+                T::zero()
+            } else {
+                x
+            }
+        });
         // Beyond, the result in units may move by more than 1/16 of a step.
         let eight = (T::one() + T::one()) * (T::one() + T::one()) * (T::one() + T::one());
         if steps.to_vector().max_norm() <= T::one() / (T::EPSILON * eight) {

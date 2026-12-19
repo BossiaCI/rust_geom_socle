@@ -6,7 +6,7 @@
 use geom_algo::{
     BooleanOp, BooleanOps, ClipByRect, Error, PrecisionModel, SegmentIntersection, SidePoints,
     Simplify, Validate, ValidationErrorKind, convex_hull, frechet_distance, hausdorff_distance,
-    segment_intersection, triangulate, union_all,
+    segment_intersection, split_at_intersections, triangulate, union_all,
 };
 use geom_core::{
     Aabb, Area, Contains, Geometry, GeometryCollection, IndexedMesh, LineString, LinearRing,
@@ -670,4 +670,15 @@ fn boolean_operations_on_special_cases() {
     let thin = polygon(&[ring(&[[-1.0, -m], [3.0, 2.0 * m], [-1.0, 3.0 * m]])]);
     let right = polygon(&[ring(&[[0.0, -1.0], [4.0, -1.0], [4.0, 1.0], [0.0, 1.0]])]);
     assert_eq!(thin.intersection(&right).unwrap().validate(), vec![]);
+}
+
+/// On a coarse grid, coordinates of the domain may become too small for the predicates.
+#[test]
+fn tiny_coordinates_on_a_grid() {
+    let tiny = 2.0_f64.powi(-485);
+    let segments = [Segment::new(pt(tiny, 0.0), pt(4.0, 4.0))];
+    let grid = PrecisionModel::Fixed { scale: 0.25 };
+    let parts = split_at_intersections(&segments, grid).unwrap();
+    let parts: Vec<_> = parts.iter().map(|p| p.segment).collect();
+    assert_eq!(parts, [Segment::new(pt(0.0, 0.0), pt(4.0, 4.0))]);
 }

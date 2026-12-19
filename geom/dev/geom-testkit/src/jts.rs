@@ -35,23 +35,19 @@ fn folder() -> PathBuf {
     cache.join("jts")
 }
 
-/// Sorted names of the files of a folder, as [`cases`] takes them, or `None` if they are not
-/// downloaded. Like for `cases`, this is an error with `GEOM_REQUIRE_DATA`.
+/// Sorted names of the files of a folder, as [`cases`] takes them. They come from the manifest,
+/// not from the disk: `scripts/fetch-data` has checked these files, and no other.
 #[must_use]
-pub fn files(name: &str) -> Option<Vec<String>> {
-    let entries = match fs::read_dir(folder().join(name)) {
-        Err(e) if e.kind() == ErrorKind::NotFound && env::var_os("GEOM_REQUIRE_DATA").is_none() => {
-            return None;
-        }
-        entries => entries.expect("a folder of the suite"),
-    };
-    let file = |entry: std::io::Result<fs::DirEntry>| {
-        let file = entry.expect("a file of the suite").file_name();
-        format!("{name}/{}", file.to_string_lossy())
-    };
-    let mut files: Vec<_> = entries.map(file).collect();
+pub fn files(folder: &str) -> Vec<String> {
+    let manifest = include_str!("../../../../data/manifests/jts.toml");
+    let paths = manifest.lines().filter_map(|line| {
+        let path = line.strip_prefix("path = \"")?.strip_suffix('"')?;
+        let name = path.strip_prefix(folder)?.strip_prefix('/')?;
+        (!name.contains('/')).then(|| path.to_owned())
+    });
+    let mut files: Vec<_> = paths.collect();
     files.sort_unstable();
-    Some(files)
+    files
 }
 
 /// Cases of an operation in some files, or `None` if the files are not downloaded.
