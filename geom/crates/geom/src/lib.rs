@@ -41,7 +41,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// # Ok::<(), geom::shapes::Error>(())
 /// ```
 pub mod prelude {
-    pub use geom_algo::{ClipByRect, Simplify, Validate, convex_hull, triangulate};
+    pub use geom_algo::{BooleanOps, ClipByRect, Simplify, Validate, convex_hull, triangulate};
     pub use geom_core::{
         Aabb, Arc, Area, BoundingBox, Centroid, Circle, ClosestPoint, Contains, Ellipse, Geometry,
         GeometryCollection, Length, Line, LineString, LinearRing, Location, MultiLineString,

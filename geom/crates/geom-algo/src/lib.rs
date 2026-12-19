@@ -6,6 +6,7 @@
 //! - [`segment_intersection`]: exact kind of intersection of two segments;
 //!   [`segment_intersections`], of many.
 //! - [`split_at_intersections`]: parts that do not cross, with a [`PrecisionModel`].
+//! - [`BooleanOps`]: union, intersection and differences of polygons; [`union_all`].
 //! - [`convex_hull`], [`triangulate`].
 //! - [`Simplify`]: fewer points. [`ClipByRect`]: the part inside a box.
 //! - [`Validate`]: OGC validity, with the kind and place of each problem.
@@ -24,6 +25,7 @@ extern crate std;
 
 extern crate alloc;
 
+mod boolean;
 mod clip;
 mod distance;
 mod error;
@@ -35,6 +37,7 @@ mod simplify;
 mod triangulate;
 mod validate;
 
+pub use boolean::{BooleanOp, BooleanOps, union_all};
 pub use clip::ClipByRect;
 pub use distance::{frechet_distance, hausdorff_distance};
 pub use error::Error;

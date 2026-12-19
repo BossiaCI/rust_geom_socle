@@ -284,6 +284,11 @@ C'est le jalon le plus risqué. Il est découpé en sous-jalons, chacun avec une
 **Avancement**
 - J6a : `segment_intersections` (R-tree, et non Bentley-Ottmann) et `split_at_intersections`. Comparés à une référence exacte sur fractions et à l'examen de toutes les paires. 100 000 segments courts sont découpés en 0,2 s (Apple M3 Pro).
 - J6b : `PlanarGraph`, vérifié par la formule d'Euler. `PrecisionModel` avec arrondi sur grille (Hobby), répété jusqu'à ce qu'aucun point ne soit à moins d'un demi-pas d'un segment.
+- J6c : `BooleanOps` et `union_all`. Le découpage aux intersections précède le balayage de Martínez-Rueda-Feito, au lieu d'en faire partie : l'ordre des arêtes est alors exact du début à la fin, et les anneaux sont reconstruits avec `PlanarGraph`.
+  - JTS, résultats attendus : 312 cas sur 316 concordent. Les 4 autres diffèrent par des lamelles très fines ; leur aire est juste à l'arrondi près, d'après un calcul exact séparé.
+  - JTS, cas de robustesse issus de GEOS, PostGIS et QGIS : 2 036 sur 2 036 donnent des résultats valides, aux aires cohérentes.
+  - Ensembles de cases d'un damier : aire et nombre de polygones exacts. Paires aléatoires : validité, aires et appartenance de points.
+  - Reste à faire : points et lignes dans les opérations, et fuzzing de 24 heures.
 - En mode flottant, si les arrondis créent sans cesse de nouveaux croisements (droites presque confondues), une grille très fine prend le relais : 2⁴⁶ pas au moins pour la plus grande coordonnée. Même principe que la dernière étape de JTS OverlayNGRobust.
 
 Reporté hors du périmètre garanti : squelette droit, Delaunay par division récursive.
