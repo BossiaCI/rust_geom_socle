@@ -281,6 +281,11 @@ C'est le jalon le plus risqué. Il est découpé en sous-jalons, chacun avec une
 | J6e | 2 sem. | Delaunay : Bowyer-Watson (avec `incircle` exact), puis Delaunay contraint (insertion de contraintes, retournement d'arêtes). Voronoï par dualité. |
 | J6f | 1 sem. | Buffer : décalage de segments, jointures (rondes, en onglet, biseautées), puis union avec les booléens. Simplification qui préserve la topologie. |
 
+**Avancement**
+- J6a : `segment_intersections` (R-tree, et non Bentley-Ottmann) et `split_at_intersections`. Comparés à une référence exacte sur fractions et à l'examen de toutes les paires. 100 000 segments courts sont découpés en 0,2 s (Apple M3 Pro).
+- J6b : `PlanarGraph`, vérifié par la formule d'Euler. `PrecisionModel` avec arrondi sur grille (Hobby), répété jusqu'à ce qu'aucun point ne soit à moins d'un demi-pas d'un segment.
+- En mode flottant, si les arrondis créent sans cesse de nouveaux croisements (droites presque confondues), une grille très fine prend le relais : 2⁴⁶ pas au moins pour la plus grande coordonnée. Même principe que la dernière étape de JTS OverlayNGRobust.
+
 Reporté hors du périmètre garanti : squelette droit, Delaunay par division récursive.
 
 **Outils**

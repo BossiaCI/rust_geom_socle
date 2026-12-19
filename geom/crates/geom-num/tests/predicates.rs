@@ -19,7 +19,8 @@ use std::cmp::Ordering;
 use std::sync::atomic::{AtomicU64, Ordering as Atomic};
 
 use geom_num::{
-    CircleSide, ExactPredicates, Orientation, PlaneSide, Predicate, incircle, orient2d, orient3d,
+    CircleSide, ExactPredicates, Orientation, PlaneSide, Predicate, Real, incircle, orient2d,
+    orient3d,
 };
 use num_bigint::BigInt;
 use proptest::prelude::*;
@@ -255,6 +256,40 @@ fn orient2d_is_exact() {
         let expected = exact_orient2d(exact(p));
         assert_eq!(orient2d(p[0], p[1], p[2]), Some(expected), "{p:?}");
         expected == Orientation::Collinear
+    });
+}
+
+#[test]
+fn line_crossing_is_accurate_even_if_nearly_parallel() {
+    run_cases(|random| {
+        // Both segments are nearly on one line, around its middle.
+        let [a, b] = [(); 2].map(|()| [random.unit(), random.unit()]);
+        let mut near = |t: f64| {
+            [0, 1].map(|i| {
+                let x = a[i] + (b[i] - a[i]) * t;
+                let x = random.nudge(x);
+                random.nudge(x)
+            })
+        };
+        let (c, d) = (near(0.3), near(0.9));
+        let p = f64::line_crossing(a, b, c, d);
+        let size = [a, b]
+            .as_flattened()
+            .iter()
+            .fold(0.0, |m: f64, x| m.max(x.abs()));
+        let [a, b, c, d, p, error] = exact([a, b, c, d, p, [4.0 * f64::EPSILON * size, 0.0]]);
+        let side = |p: &[BigInt; 2]| minor(&sub(&c, p), &sub(&d, p));
+        let (from_a, from_b) = (side(&a), side(&b));
+        if sign(&from_a) != sign(&from_b).reverse() || sign(&from_a).is_eq() {
+            return false;
+        }
+        // Exact crossing: a + (b - a) from_a / total.
+        let total = &from_a - &from_b;
+        for i in 0..2 {
+            let difference = (&p[i] - &a[i]) * &total - (&b[i] - &a[i]) * &from_a;
+            assert!(difference.magnitude() <= (&error[0] * &total).magnitude());
+        }
+        true
     });
 }
 

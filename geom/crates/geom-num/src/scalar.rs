@@ -70,6 +70,14 @@ pub trait Real: Scalar + Div<Output = Self> {
     /// Largest representable value less than this one.
     #[must_use]
     fn next_down(self) -> Self;
+
+    /// Point where the line through `a` and `b` crosses the one through `c` and `d`.
+    ///
+    /// The error is a few ulps of the largest coordinate of `a` and `b`, even if the lines are
+    /// nearly parallel. The result has no meaning if they are exactly parallel, or if a
+    /// coordinate is outside the [domain](crate::orient2d) of `orient2d`.
+    #[must_use]
+    fn line_crossing(a: [Self; 2], b: [Self; 2], c: [Self; 2], d: [Self; 2]) -> [Self; 2];
 }
 
 macro_rules! impl_real {
@@ -121,6 +129,12 @@ macro_rules! impl_real {
             #[inline]
             fn next_down(self) -> Self {
                 $float::next_down(self)
+            }
+
+            #[allow(clippy::cast_possible_truncation, trivial_numeric_casts)] // Rounds for f32.
+            fn line_crossing(a: [Self; 2], b: [Self; 2], c: [Self; 2], d: [Self; 2]) -> [Self; 2] {
+                let points = [a, b, c, d].map(|p| p.map(f64::from));
+                crate::predicates::float::line_crossing(points).map(|x| x as $float)
             }
         }
     };
