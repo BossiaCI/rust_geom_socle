@@ -1,6 +1,7 @@
 [package]
 name = "geom"
 description = "Geometry kernel, generic over dimension and precision: facade and prelude."
+readme = "README.md"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

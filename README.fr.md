@@ -4,7 +4,7 @@
 
 Un noyau géométrique écrit en Rust (`geom`), et les applications construites dessus : une **application de cartes** vectorielles, un **SIG pour l'Afrique** et un **modeleur 3D à nD**. Ce dépôt contient l'**édition communautaire**.
 
-> État : mise en place (jalon J0). Rien n'est encore utilisable, sauf le test graphique [`apps/demos/hello-wgpu`](apps/demos/hello-wgpu/README.md) (desktop, Android, Web).
+> État : la partie 2D et géographique du noyau fonctionne et s'utilise depuis ce dépôt ([exemple](geom/crates/geom/README.md), [architecture](geom/ARCHITECTURE.md), en anglais) ; elle n'est pas encore sur crates.io. Les applications ne sont pas commencées, sauf le test graphique [`apps/demos/hello-wgpu`](apps/demos/hello-wgpu/README.md) (desktop, Android, Web).
 
 ## Organisation
 

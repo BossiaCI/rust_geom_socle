@@ -3,6 +3,22 @@
 //!
 //! Layer: **Facade**. Milestone(s): -. See `docs/PLAN.md`.
 //!
+//! Start with the [`prelude`]. Each module is a crate, which can also be used alone:
+//!
+//! - [`num`]: number traits, tolerances, exact predicates;
+//! - [`linalg`]: points, vectors, matrices, transforms;
+//! - [`shapes`]: segments, polygons, collections, and their measures;
+//! - [`index`]: R-tree and k-d tree;
+//! - [`topo`]: planar graph;
+//! - [`algo`]: boolean operations, relations, buffers, triangulations, simplification;
+//! - [`geo`]: geodesics, map projections, coordinate systems by EPSG code;
+//! - [`io`]: WKT, WKB and `GeoJSON`, with the features `wkt`, `wkb` and `geojson`;
+//! - [`curves`]: nothing yet.
+//!
+//! The [architecture guide] explains how they work together.
+//!
+//! [architecture guide]: https://github.com/BossiaCI/rust_geom_socle/blob/main/geom/ARCHITECTURE.md
+//!
 //! This crate is `no_std`; the `std` feature (default) enables the standard library,
 //! the `libm` feature provides math functions without `std` (ADR-004).
 #![no_std]
@@ -64,6 +80,10 @@ pub mod prelude {
         ExactPredicates, Float, GeomFloat, Orientation, Real, Scalar, Tolerance, approx_eq,
     };
 }
+
+#[cfg(all(doctest, feature = "std"))]
+#[doc = include_str!("../README.md")]
+struct Readme;
 
 #[cfg(test)]
 mod tests {

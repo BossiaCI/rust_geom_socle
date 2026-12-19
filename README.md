@@ -4,7 +4,7 @@
 
 A geometry kernel written in Rust (`geom`), and the applications built on it: a vector **map app**, a **GIS for Africa**, and a **3D-to-nD modeler**. This repository is the **community edition**.
 
-> Status: early setup (milestone J0). Nothing is usable yet, except the graphics smoke test [`apps/demos/hello-wgpu`](apps/demos/hello-wgpu/README.md) (desktop, Android, Web).
+> Status: the 2D and geographic part of the kernel works, and can be used from this repository ([example](geom/crates/geom/README.md), [architecture](geom/ARCHITECTURE.md)); it is not on crates.io yet. The applications have not started, except the graphics smoke test [`apps/demos/hello-wgpu`](apps/demos/hello-wgpu/README.md) (desktop, Android, Web).
 
 ## Layout
 

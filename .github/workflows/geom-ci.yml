@@ -238,8 +238,33 @@ jobs:
         run: cargo deny --config ../deny.toml check
       - name: Layer graph (rule R1)
         run: python3 ../scripts/check-layers.py Cargo.toml
+      - name: Packages for crates.io
+        run: cargo package --workspace --exclude geom-viz --exclude geom-testkit
       # No download here: the manifests and the script are tested offline.
       - name: Data manifests
         run: |
           python3 ../scripts/fetch-data --validate
           python3 ../scripts/test_fetch_data.py
+
+  semver:
+    name: Public API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.0"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: geom
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-semver-checks
+      # Compared with the last release, once there is one: before 0.1, anything may change.
+      - name: No incompatible change without a new version number
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'geom-v*' 2>/dev/null || true)
+          if [ -z "$last" ]; then echo "no release yet"; exit 0; fi
+          cargo semver-checks --workspace --exclude geom-viz --exclude geom-testkit --baseline-rev "$last"

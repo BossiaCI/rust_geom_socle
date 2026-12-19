@@ -344,6 +344,8 @@ Reporté hors du périmètre garanti : squelette droit, Delaunay par division r�
   - Écart avec PROJ 9.3 : 0,14 mm au plus sur 1 028 points d'Afrique et des zones UTM, et 0,10 mm sur 453 changements de datum. Aller-retour : moins de 1 µm. **Critère atteint.**
   - Transverse de Mercator, données de référence de Karney : 4 nm jusqu'à 40° du méridien central, 6 µm à 60° (limite acceptée).
   - Non pris en charge : projection oblique de Laborde (Madagascar), méridien de Paris, grilles de décalage (NTv2). Les codes 29738 et 29739 (UTM 38S et 39S) couvrent Madagascar.
+- J7e : guide d'architecture (`geom/ARCHITECTURE.md`), README et documentation de la façade. La CI construit les paquets comme pour crates.io, et `cargo semver-checks` compare l'API à la dernière version dès qu'une étiquette `geom-v*` existe.
+  - Reste à faire : choisir le nom publié (`geom` est déjà pris sur crates.io), passer en 0.1.0, publier.
 
 → **Passage B → C** : release 0.1 publiée et utilisable pour prototyper la carte et le SIG.
 

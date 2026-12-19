@@ -32,6 +32,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `geom-geo`: `Ellipsoid`, with those of African coordinate systems; `Geodesic` for distances, azimuths, lengths and areas on an ellipsoid, adapted from GeographicLib (MIT); `haversine` and `vincenty`.
 - `geom-geo`: `Projection`: Mercator, web Mercator, transverse Mercator and UTM, Lambert conformal conic, equirectangular. `Datum`, `Helmert` and `molodensky` to change datums. `Crs`: 430 coordinate systems by EPSG code, for Africa and the world.
 - `geom-core`: `Geometry::try_map_points`.
+- [Architecture guide](ARCHITECTURE.md), and a README for the `geom` crate.
 - `geom-num`: `exp`, `ln`, `cbrt` and hyperbolic functions in `Float`.
 - `geom-io`: WKB and EWKB (feature `wkb`), GeoJSON (feature `geojson`), `Feature`; conversions from and to `geo-types`, `glam` and `nalgebra` (features of the same names, ADR-011).
 - `geom-linalg`: conversions from and to `mint` (feature `mint`).

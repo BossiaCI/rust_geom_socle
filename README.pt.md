@@ -4,7 +4,7 @@
 
 Um núcleo geométrico escrito em Rust (`geom`) e as aplicações construídas sobre ele: uma **aplicação de mapas** vetoriais, um **SIG para África** e um **modelador 3D a nD**. Este repositório contém a **edição comunitária**.
 
-> Estado: configuração inicial (marco J0). Ainda nada está utilizável, exceto o teste gráfico [`apps/demos/hello-wgpu`](apps/demos/hello-wgpu/README.md) (desktop, Android, Web).
+> Estado: a parte 2D e geográfica do núcleo funciona e pode ser usada a partir deste repositório ([exemplo](geom/crates/geom/README.md), [arquitetura](geom/ARCHITECTURE.md), em inglês); ainda não está no crates.io. As aplicações ainda não começaram, exceto o teste gráfico [`apps/demos/hello-wgpu`](apps/demos/hello-wgpu/README.md) (desktop, Android, Web).
 
 ## Organização
 
