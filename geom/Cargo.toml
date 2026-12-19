@@ -39,7 +39,7 @@ rstar = "0.14"
 roxmltree = "0.21"
 
 # Formats and conversions, behind features of geom-io (ADR-011, ADR-013).
-geo-types = { version = "0.7.17", default-features = false }
+geo-types = { version = "0.7.19", default-features = false }
 glam = { version = "0.33", default-features = false, features = ["f64"] }
 mint = "0.5"
 serde = { version = "1", default-features = false, features = ["alloc"] }

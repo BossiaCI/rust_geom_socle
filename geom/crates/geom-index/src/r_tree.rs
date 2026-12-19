@@ -8,7 +8,7 @@ use geom_core::num::{Real, Scalar};
 use geom_core::{Aabb, Point};
 
 use crate::SpatialIndex;
-use crate::nearest::{Nearest, One, Several, compare};
+use crate::nearest::{Nearest, One, Radius, Several, compare};
 
 /// Most children of a node. 8 is faster than 12 and 16, for insertion and nearest items.
 const MAX: usize = 8;
@@ -99,21 +99,26 @@ fn common_area<T: Real, const N: usize>(a: &Aabb<T, N>, b: &Aabb<T, N>) -> T {
     a.intersection(b).map_or(T::zero(), |common| area(&common))
 }
 
-/// Squared distance, 0 inside, NaN if a coordinate is NaN. Rounding keeps the order: it is
-/// never more for a box than for another one inside it.
+/// Distance along each axis, 0 inside, NaN if a coordinate is NaN.
 #[inline]
-fn distance_squared<T: Scalar, const N: usize>(aabb: &Aabb<T, N>, p: &Point<T, N>) -> T {
+fn gaps<T: Scalar, const N: usize>(aabb: &Aabb<T, N>, p: &Point<T, N>) -> impl Iterator<Item = T> {
     let (min, max) = (aabb.min(), aabb.max());
-    (0..N).fold(T::zero(), |sum, i| {
-        let gap = if p[i] < min[i] {
+    (0..N).map(move |i| {
+        if p[i] < min[i] {
             min[i] - p[i]
         } else if p[i] <= max[i] {
             T::zero()
         } else {
             p[i] - max[i]
-        };
-        sum + gap * gap
+        }
     })
+}
+
+/// Squared distance, 0 inside, NaN if a coordinate is NaN. Rounding keeps the order: it is
+/// never more for a box than for another one inside it.
+#[inline]
+fn distance_squared<T: Scalar, const N: usize>(aabb: &Aabb<T, N>, p: &Point<T, N>) -> T {
+    gaps(aabb, p).fold(T::zero(), |sum, gap| sum + gap * gap)
 }
 
 // Loading ---------------------------------------------------------------------------------
@@ -585,8 +590,8 @@ impl<T: Real, V, const N: usize> SpatialIndex<T, N> for RTree<T, V, N> {
     }
 
     fn within_radius(&self, center: Point<T, N>, radius: T) -> impl Iterator<Item = &Self::Item> {
-        let limit = (radius >= T::zero()).then(|| radius * radius);
-        self.search(move |aabb| limit.is_some_and(|limit| distance_squared(aabb, &center) <= limit))
+        let radius = Radius::new(radius);
+        self.search(move |aabb| radius.is_some_and(|radius| radius.reaches(gaps(aabb, &center))))
     }
 
     fn nearest(&self, point: Point<T, N>) -> Option<&Self::Item> {

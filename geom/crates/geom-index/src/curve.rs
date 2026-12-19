@@ -39,8 +39,11 @@ pub fn cell<T: Float, const N: usize>(point: Point<T, N>, bounds: &Aabb<T, N>) -
     let last = u32::MAX >> (32 - bits::<N>());
     let count = f64::from(last) + 1.0;
     array::from_fn(|i| {
-        // Halves, so that the size of the box does not overflow.
-        let [p, min, max] = [point[i], bounds.min()[i], bounds.max()[i]].map(|x| x.to_f64() / 2.0);
+        let [mut p, mut min, mut max] = [point[i], bounds.min()[i], bounds.max()[i]].map(T::to_f64);
+        if !(max - min).is_finite() {
+            // Halves, so that the size of the box does not overflow.
+            [p, min, max] = [p, min, max].map(|x| x / 2.0);
+        }
         let position = (p - min) / (max - min) * count;
         // `as` rounds down, limits to the range of u32, and turns NaN into 0.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]

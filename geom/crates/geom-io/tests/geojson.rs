@@ -181,3 +181,99 @@ fn refused_geometries() {
         Some(GeoJsonProblem::UnsupportedMeasure)
     );
 }
+
+/// RFC 7946, §3.1.6: the first and last positions are identical, altitude included.
+#[test]
+fn altitudes_of_rings() {
+    let open = Some(GeoJsonProblem::InvalidGeometry(
+        geom_core::Error::RingNotClosed,
+    ));
+    for (first, last, expected) in [
+        (",1", ",1", None),
+        ("", "", None),
+        (",1", ",9", open),
+        (",1", "", open),
+        ("", ",1", open),
+    ] {
+        let ring = format!("[[0,0{first}],[1,0,2],[0,1,3],[0,0{last}]]");
+        let text = format!(r#"{{"type":"Polygon","coordinates":[{ring}]}}"#);
+        match geojson::read(&text) {
+            Ok(features) => {
+                assert_eq!(expected, None, "{text}");
+                geojson::write(&features).unwrap();
+            }
+            Err(Error::GeoJson { problem, .. }) => assert_eq!(Some(problem), expected, "{text}"),
+            Err(e) => panic!("{e}"),
+        }
+    }
+    // The second ring only, after a closed one.
+    let ring = |x: f64| {
+        let points = [[x, 0.0], [x + 1.0, 0.0], [x, 1.0], [x, 0.0]].map(Point::new);
+        geom_core::LinearRing::new(points.to_vec()).unwrap()
+    };
+    let polygon = geom_core::Polygon::new(ring(0.0), vec![ring(5.0)]);
+    let z = vec![1.0, 2.0, 3.0, 1.0, 4.0, 2.0, 3.0, 1.0];
+    let feature = Feature {
+        id: None,
+        geometry: Some(GeoGeometry::new(polygon.into(), Some(z), None).unwrap()),
+        properties: vec![],
+    };
+    assert!(matches!(
+        geojson::write(&[feature]),
+        Err(Error::GeoJson { problem, .. }) if Some(problem) == open
+    ));
+}
+
+/// What is read can be written, and what is written can be read.
+#[test]
+fn nesting() {
+    let is_readable = |text: &str| match geojson::read(text) {
+        Ok(features) => {
+            let written = geojson::write(&features).unwrap();
+            assert_eq!(geojson::read(&written).unwrap(), features);
+            true
+        }
+        Err(_) => false,
+    };
+    let lists = |n: usize| "[".repeat(n) + &"]".repeat(n);
+    let feature = |n| format!(r#"{{"type":"Feature","properties":{{"a":{}}}}}"#, lists(n));
+    let collection = |n| {
+        format!(
+            r#"{{"type":"FeatureCollection","features":[{}]}}"#,
+            feature(n)
+        )
+    };
+    assert!(is_readable(&feature(123)) && is_readable(&collection(123)));
+    assert!(!is_readable(&feature(124)) && !is_readable(&collection(124)));
+
+    // Two levels each, and two for the point.
+    let geometry = |n: usize| {
+        let start = r#"{"type":"GeometryCollection","geometries":["#.repeat(n);
+        start + r#"{"type":"Point","coordinates":[0,0]}"# + &"]}".repeat(n)
+    };
+    assert!(is_readable(&geometry(61)) && !is_readable(&geometry(62)));
+
+    let mut planar = Geometry::from(Point::new([0.0, 0.0]));
+    let mut value = Value::Null;
+    for depth in 1..200 {
+        planar = GeometryCollection(vec![planar]).into();
+        value = Value::List(vec![value]);
+        for (geometry, value, limit) in [
+            (Some(planar.clone().into()), Value::Null, 61),
+            (None, value.clone(), 123),
+        ] {
+            let feature = Feature {
+                id: None,
+                geometry,
+                properties: vec![("a".into(), value)],
+            };
+            match geojson::write(&[feature]) {
+                Ok(text) => assert!(depth <= limit && is_readable(&text)),
+                Err(Error::GeoJson { problem, .. }) => {
+                    assert!(depth > limit && problem == GeoJsonProblem::TooDeep);
+                }
+                Err(e) => panic!("{e}"),
+            }
+        }
+    }
+}

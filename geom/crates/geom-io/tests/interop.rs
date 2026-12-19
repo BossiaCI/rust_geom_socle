@@ -81,3 +81,33 @@ fn geo_types_shapes() {
         polygon!(exterior: [], interiors: [[(x: 0.0, y: 0.0), (x: 1.0, y: 0.0), (x: 0.0, y: 1.0)]]);
     assert_eq!(Polygon::from_geo_types(hollow).err(), too_few(4, 0));
 }
+
+/// `geo-types` calculates with the coordinates to put corners in order.
+#[cfg(feature = "geo-types")]
+#[test]
+fn geo_types_triangles() {
+    use geom_core::{Error, Geometry, Point, Triangle};
+    use geom_io::geo_types::{FromGeoTypes, ToGeoTypes};
+
+    let unsigned = [[0_u32, 0], [0, 1], [1, 0]].map(Point::new);
+    let theirs = Triangle { points: unsigned }.to_geo_types();
+    assert_eq!(
+        theirs.to_array().map(|c| [c.x, c.y]),
+        [[1, 0], [0, 1], [0, 0]]
+    );
+    let large = [[i64::MIN, 0], [i64::MAX, 0], [0, i64::MAX]].map(Point::new);
+    let theirs = Triangle { points: large }.to_geo_types();
+    assert_eq!(
+        Triangle::from_geo_types(theirs),
+        Ok(Triangle { points: large })
+    );
+
+    // The ring around a triangle or a box is closed only if its first point is a number.
+    let nan = Point::new([f64::NAN, 0.0]);
+    let others = [[1.0, 0.0], [0.0, 1.0]].map(Point::new);
+    let triangle = Triangle::new(nan, others[0], others[1]).to_geo_types();
+    let rect = geom_core::Aabb::from_corners(nan, others[0]).to_geo_types();
+    for theirs in [geo_types::Geometry::from(triangle), rect.into()] {
+        assert_eq!(Geometry::from_geo_types(theirs), Err(Error::RingNotClosed));
+    }
+}

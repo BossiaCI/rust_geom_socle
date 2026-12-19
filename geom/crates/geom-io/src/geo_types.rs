@@ -15,7 +15,7 @@
 use alloc::vec::Vec;
 
 use geo_types::{Coord, CoordNum};
-use geom_core::num::Scalar;
+use geom_core::num::{Orientation, Scalar, orient2d};
 use geom_core::{
     Aabb, Error, Geometry, GeometryCollection, LineString, LinearRing, MultiLineString, MultiPoint,
     MultiPolygon, Point2, Polygon, Segment, Triangle,
@@ -107,10 +107,20 @@ impl<T: CoordNum + Scalar> FromGeoTypes<geo_types::Rect<T>> for Aabb<T> {
 impl<T: CoordNum> ToGeoTypes for Triangle<T> {
     type Output = geo_types::Triangle<T>;
 
-    /// `geo-types` may put the corners in another order, to make them counterclockwise.
+    /// Puts the corners in counterclockwise order, as `geo-types` wants.
     fn to_geo_types(&self) -> Self::Output {
-        let [a, b, c] = &self.points;
-        geo_types::Triangle::new(coord(a), coord(b), coord(c))
+        let [a, b, c] = self.points.each_ref().map(coord);
+        // `Triangle::new` calculates with `T`, which overflows for many integers.
+        let float = |p: Coord<T>| Some([p.x.to_f64()?, p.y.to_f64()?]);
+        let turn = match (float(a), float(b), float(c)) {
+            (Some(a), Some(b), Some(c)) => orient2d(a, b, c),
+            _ => None,
+        };
+        if turn == Some(Orientation::Clockwise) {
+            geo_types::Triangle::unchecked_winding(c, b, a)
+        } else {
+            geo_types::Triangle::unchecked_winding(a, b, c)
+        }
     }
 }
 
@@ -157,6 +167,16 @@ impl<T: CoordNum + Scalar> FromGeoTypes<geo_types::Polygon<T>> for Polygon<T> {
             LinearRing::new(points).map(Some)
         });
         polygon::from_rings(rings.collect::<Result<_, Error>>()?)
+    }
+}
+
+/// Checks the ring of a converted shape: it is not closed if its first point is NaN.
+fn closed<T: Scalar>(polygon: Polygon<T>) -> Result<Polygon<T>, Error> {
+    let points = polygon.exterior().map_or(&[][..], LinearRing::points);
+    if points.first() == points.last() {
+        Ok(polygon)
+    } else {
+        Err(Error::RingNotClosed)
     }
 }
 
@@ -214,8 +234,8 @@ impl<T: CoordNum + Scalar> FromGeoTypes<geo_types::Geometry<T>> for Geometry<T> 
             G::MultiLineString(g) => MultiLineString::from_geo_types(g)?.into(),
             G::MultiPolygon(g) => MultiPolygon::from_geo_types(g)?.into(),
             G::GeometryCollection(g) => GeometryCollection::from_geo_types(g)?.into(),
-            G::Rect(g) => Polygon::from(Aabb::from_geo_types(g)?).into(),
-            G::Triangle(g) => Polygon::from(Triangle::from_geo_types(g)?).into(),
+            G::Rect(g) => closed(Aabb::from_geo_types(g)?.into())?.into(),
+            G::Triangle(g) => closed(Triangle::from_geo_types(g)?.into())?.into(),
         })
     }
 }

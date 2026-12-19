@@ -22,9 +22,9 @@ use geom_core::{
 };
 use geom_geo::{Dims, GeoGeometry};
 
-use crate::{Error, WkbProblem, polygon};
+use crate::{Error, WkbProblem};
 
-/// Deepest nesting of collections accepted: untrusted bytes must not overflow the stack.
+/// Deepest nesting of collections, read or written: untrusted bytes must not overflow the stack.
 const MAX_DEPTH: usize = 32;
 
 const POINT: u32 = 1;
@@ -165,18 +165,15 @@ impl Reader<'_> {
     }
 
     fn polygon(&mut self) -> Result<Polygon<f64>, Error> {
-        let start = self.position;
         let rings = self.list(|r| {
             let start = r.position;
             let points = r.list(Self::point)?;
-            if points.is_empty() {
-                return Ok(None);
-            }
-            let ring = LinearRing::new(points);
-            ring.map(Some)
-                .map_err(|e| error(start, WkbProblem::InvalidGeometry(e)))
+            LinearRing::new(points).map_err(|e| error(start, WkbProblem::InvalidGeometry(e)))
         })?;
-        polygon::from_rings(rings).map_err(|e| error(start, WkbProblem::InvalidGeometry(e)))
+        let mut rings = rings.into_iter();
+        Ok(rings.next().map_or_else(Polygon::empty, |exterior| {
+            Polygon::new(exterior, rings.collect())
+        }))
     }
 
     /// Byte order and type. Returns the type without Z and M.
@@ -251,12 +248,13 @@ impl Reader<'_> {
 ///
 /// # Errors
 ///
-/// [`Error::Wkb`] if a part has more than 2³² − 1 parts or points.
+/// [`Error::Wkb`] if a part has more than 2³² − 1 parts or points, or if collections are nested
+/// more than 32 times in each other.
 pub fn write(geometry: &GeoGeometry<f64>, order: ByteOrder) -> Result<Vec<u8>, Error> {
     let dims = geometry.dims();
     let code = if dims.has_z() { 1000 } else { 0 } + if dims.has_m() { 2000 } else { 0 };
     let mut writer = Writer::new(geometry, order, code);
-    writer.geometry(geometry.planar(), None)?;
+    writer.geometry(geometry.planar(), None, 0)?;
     Ok(writer.bytes)
 }
 
@@ -273,7 +271,7 @@ pub fn write_ewkb(
     let dims = geometry.dims();
     let code = if dims.has_z() { EWKB_Z } else { 0 } | if dims.has_m() { EWKB_M } else { 0 };
     let mut writer = Writer::new(geometry, order, code);
-    writer.geometry(geometry.planar(), srid)?;
+    writer.geometry(geometry.planar(), srid, 0)?;
     Ok(writer.bytes)
 }
 
@@ -358,7 +356,15 @@ impl<'a> Writer<'a> {
         self.list(polygon.rings(), |w, ring| w.points(ring.points()))
     }
 
-    fn geometry(&mut self, geometry: &Geometry<f64>, srid: Option<u32>) -> Result<(), Error> {
+    fn geometry(
+        &mut self,
+        geometry: &Geometry<f64>,
+        srid: Option<u32>,
+        depth: usize,
+    ) -> Result<(), Error> {
+        if depth > MAX_DEPTH {
+            return Err(error(self.bytes.len(), WkbProblem::TooDeep));
+        }
         match geometry {
             Geometry::Point(g) => {
                 self.header(POINT, srid);
@@ -397,7 +403,7 @@ impl<'a> Writer<'a> {
             }
             Geometry::GeometryCollection(g) => {
                 self.header(GEOMETRY_COLLECTION, srid);
-                self.list(&g.0, |w, part| w.geometry(part, None))
+                self.list(&g.0, |w, part| w.geometry(part, None, depth + 1))
             }
             // `Geometry` is non-exhaustive: a variant added there must be added here.
             _ => Err(error(self.bytes.len(), WkbProblem::UnsupportedGeometry)),

@@ -1,17 +1,56 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Nearest items found so far, and comparisons that accept NaN.
+//! Nearest items found so far, radius of a search, and comparisons that accept NaN.
 
 use alloc::collections::BinaryHeap;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 
-use geom_core::num::Scalar;
+use geom_core::num::{Real, Scalar};
 
 /// Total order, as sorting requires: NaN comes last.
 pub(crate) fn compare<T: Scalar>(a: T, b: T) -> Ordering {
     let is_nan = |x: T| x.partial_cmp(&x).is_none();
     a.partial_cmp(&b)
         .unwrap_or_else(|| is_nan(a).cmp(&is_nan(b)))
+}
+
+/// Radius of a search, also if its square overflows or is rounded to zero.
+#[derive(Clone, Copy)]
+pub(crate) struct Radius<T> {
+    radius: T,
+    /// Its square. `None` if it is too large or too small to be accurate.
+    square: Option<T>,
+}
+
+impl<T: Real> Radius<T> {
+    /// `None` if the radius is negative or NaN.
+    pub(crate) fn new(radius: T) -> Option<Self> {
+        let square = radius * radius;
+        let is_accurate = square >= T::MIN_POSITIVE && square.is_finite();
+        (radius >= T::zero()).then_some(Self {
+            radius,
+            square: is_accurate.then_some(square),
+        })
+    }
+
+    /// Whether a place is not farther, given its distance along each axis, of any sign.
+    /// Never if one is NaN.
+    #[inline]
+    pub(crate) fn reaches(&self, mut gaps: impl Iterator<Item = T>) -> bool {
+        if let Some(square) = self.square {
+            return gaps.fold(T::zero(), |sum, gap| sum + gap * gap) <= square;
+        }
+        // Compares to 1 instead, after a division that makes no sense for 0 and infinity.
+        let can_divide = self.radius > T::zero() && self.radius.is_finite();
+        let mut sum = T::zero();
+        gaps.all(|gap| {
+            if can_divide {
+                let part = gap / self.radius;
+                sum = sum + part * part;
+            }
+            gap.abs() <= self.radius && sum <= T::one()
+        })
+    }
 }
 
 /// Keeps the nearest items among those it receives.

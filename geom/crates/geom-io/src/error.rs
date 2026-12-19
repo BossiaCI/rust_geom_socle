@@ -107,6 +107,8 @@ pub enum GeoJsonProblem {
     UnsupportedMeasure,
     /// The geometry cannot be written: its type does not exist in GeoJSON.
     UnsupportedGeometry,
+    /// Attributes or collections nested too deeply.
+    TooDeep,
 }
 
 impl fmt::Display for Error {
@@ -168,6 +170,7 @@ impl fmt::Display for GeoJsonProblem {
             Self::NotFinite => f.write_str("infinite or NaN coordinate"),
             Self::UnsupportedMeasure => f.write_str("M coordinates are not supported"),
             Self::UnsupportedGeometry => f.write_str("unsupported geometry type"),
+            Self::TooDeep => f.write_str("attributes or collections nested too deeply"),
         }
     }
 }
