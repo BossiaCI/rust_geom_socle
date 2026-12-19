@@ -107,6 +107,34 @@ pub(crate) fn line_crossing([a, b, c, d]: [[f64; 2]; 4]) -> [f64; 2] {
     core::array::from_fn(|i| start[i] + (end[i] - start[i]) * t)
 }
 
+/// Center of the circle through three points.
+pub(crate) fn circle_center([a, b, c]: [[f64; 2]; 3]) -> [f64; 2] {
+    let (u, v) = (differences(b, a), differences(c, a));
+    // Each is rounded once from the exact value, so that points nearly on a line lose no digits.
+    let twice_area = minor(u, v).estimate();
+    let (u_square, v_square) = (square(u), square(v));
+    let offset = |i: usize| -> f64 {
+        let left: Expansion<64> = u_square.mul(&v[i]);
+        left.sub::<64, 128>(&v_square.mul(&u[i])).estimate()
+    };
+    let scale = 2.0 * twice_area;
+    [a[0] + offset(1) / scale, a[1] - offset(0) / scale]
+}
+
+/// Order of the distances from `p` to `a` and to `b`.
+pub(crate) fn compare_distances(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> Ordering {
+    // Both squares have at most 2 roundings, and their sum one; then one for the difference.
+    const ERROR: f64 = (5.0 + 32.0 * EPSILON) * EPSILON;
+    let [to_a, to_b] = [a, b].map(|q| {
+        let (x, y) = (q[0] - p[0], q[1] - p[1]);
+        x * x + y * y
+    });
+    certain_sign(to_a - to_b, ERROR * (to_a + to_b)).unwrap_or_else(|| {
+        let [to_a, to_b] = [a, b].map(|q| square(differences(q, p)));
+        to_a.sub::<16, 32>(&to_b).sign()
+    })
+}
+
 /// Positive if `d` sees `a`, `b`, `c` in clockwise order.
 #[inline]
 pub(super) fn orient3d(a: [f64; 3], b: [f64; 3], c: [f64; 3], d: [f64; 3]) -> Ordering {
@@ -191,6 +219,12 @@ fn any_rounded(differences: &[Difference]) -> bool {
 fn minor(p: [Difference; 2], q: [Difference; 2]) -> Expansion<16> {
     let left: Expansion<8> = p[0].expansion().mul(&q[1]);
     left.sub::<8, 16>(&p[1].expansion().mul(&q[0]))
+}
+
+/// px² + py², exactly.
+fn square(p: [Difference; 2]) -> Expansion<16> {
+    let [x, y] = p.map(|w| -> Expansion<8> { w.expansion().mul(&w) });
+    x.add(&y)
 }
 
 /// px qy − py qx in floating point, and the sum of the magnitudes of both products.
