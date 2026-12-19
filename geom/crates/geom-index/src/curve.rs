@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Curves that fill space: points with close positions on the curve are close in space.
+//! Curves that fill space: points with close positions on the curve tend to be close in space.
+//!
+//! Only the Hilbert curve never jumps: two successive cells share a side.
 //!
 //! Sorting items along a curve, then cutting the list into pieces of equal length, gives
 //! compact groups: for files, tiles or parallel work.
@@ -63,7 +65,7 @@ pub fn z_order<const N: usize>(cell: [u32; N]) -> u64 {
 
 /// Position of a [`cell`] on the Hilbert curve. Bits beyond [`bits`] are ignored.
 ///
-/// Slower than [`z_order`], but two successive cells always share a side.
+/// Slower than [`z_order`], which jumps at times, but two successive cells always share a side.
 #[must_use]
 pub fn hilbert<const N: usize>(mut cell: [u32; N]) -> u64 {
     // J. Skilling, "Programming the Hilbert curve", AIP Conf. Proc. 707 (2004).
