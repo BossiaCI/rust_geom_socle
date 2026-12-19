@@ -321,3 +321,75 @@ fn voronoi_cells_of_a_circle() {
         .collect();
     assert_eq!(inner.len(), 1);
 }
+
+#[test]
+fn imposed_edges_without_triangles() {
+    let points = [[0, 0], [1, 1], [2, 2]].map(Point::new).to_vec();
+    let triangulation = Delaunay::with_edges(points, &[[0, 2]]).unwrap();
+    assert_eq!(
+        (
+            triangulation.triangles().count(),
+            triangulation.edges().count()
+        ),
+        (0, 0)
+    );
+}
+
+/// NaN has no order: it must not reach the sort, which may panic.
+#[test]
+fn polygon_with_nan() {
+    let n = f64::NAN;
+    let x = [
+        10.0, 20.0, 22.0, 25.0, n, 22.0, 19.0, 6.0, 13.0, 23.0, 17.0, 11.0, 22.0, 5.0, 12.0, 38.0,
+        n, 31.0, 15.0, n, 10.0,
+    ];
+    let ring = LinearRing::new(x.map(|x| Point::new([x, 0.0])).to_vec()).unwrap();
+    let polygon = Polygon::new(ring, vec![]);
+    assert_eq!(triangulate_delaunay(&polygon), Err(Error::OutsideDomain));
+}
+
+/// The distances from the corners of the box are equal once rounded.
+#[test]
+fn voronoi_cells_far_from_the_box() {
+    let sites = [[0.0_f32, 0.0], [1.0, 0.0]].map(Point::new);
+    let area = Aabb::from_corners(Point::new([1.0, 8192.0]), Point::new([2.0, 8193.0]));
+    let cells = voronoi_cells(&sites, &area).unwrap();
+    assert_eq!([cells[0].area(), cells[1].area()], [0.0, 1.0]);
+
+    let sites = [[-1.0, 0.0], [1.0, 0.0]].map(Point::new);
+    let tiny = 2_f64.powi(-60);
+    let area = Aabb::from_corners(Point::new([tiny, 0.0]), Point::new([2.0 * tiny, 1.0]));
+    let cells = voronoi_cells(&sites, &area).unwrap();
+    assert_eq!([cells[0].area(), cells[1].area()], [0.0, tiny]);
+}
+
+/// The difference of the coordinates is beyond the largest `f32`.
+#[test]
+fn voronoi_cells_of_huge_numbers() {
+    let sites = [[-3e38_f32, 0.0], [3e38, 0.0]].map(Point::new);
+    let area = Aabb::from_corners(Point::new([-3e38, -0.25]), Point::new([3e38, 0.25]));
+    let cells = voronoi_cells(&sites, &area).unwrap();
+    for (cell, side) in cells.iter().zip([-3e38, 3e38]) {
+        let mut corners = cell.exterior().unwrap().points()[1..].to_vec();
+        corners.sort_by(|p, q| p.to_array().partial_cmp(&q.to_array()).unwrap());
+        let mut expected = [[0.0, -0.25], [0.0, 0.25], [side, -0.25], [side, 0.25]].map(Point::new);
+        expected.sort_by(|p, q| p.to_array().partial_cmp(&q.to_array()).unwrap());
+        assert_eq!(corners, expected);
+    }
+}
+
+/// The center of the circle of three points nearly on a line, inside a huge box.
+#[test]
+fn voronoi_center_of_a_flat_triangle() {
+    let sites = [[0.0, 0.0], [1.0, 3.0], [5.0, 15.000_000_000_000_002]].map(Point::new);
+    let area = Aabb::from_corners(Point::new([-1e18, -1e18]), Point::new([1e18, 1e18]));
+    let cells = voronoi_cells(&sites, &area).unwrap();
+    let center = Point::new([-1.688_85e17, 5.629_50e16]);
+    for cell in cells {
+        let corners = cell.exterior().unwrap().points().to_vec();
+        assert!(
+            corners.iter().any(|p| p.distance(center) < 1e13),
+            "{corners:?}"
+        );
+    }
+}

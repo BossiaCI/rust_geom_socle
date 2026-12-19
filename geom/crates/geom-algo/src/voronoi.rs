@@ -2,7 +2,6 @@
 //! Voronoi diagram, from the Delaunay triangulation.
 
 use alloc::vec::Vec;
-use core::cmp::Ordering;
 
 use geom_core::num::{ExactPredicates, Orientation, Real};
 use geom_core::{Aabb, LinearRing, Point2, Polygon, Vector};
@@ -49,23 +48,26 @@ pub fn voronoi_cells<T: Real + ExactPredicates>(
     if circles.is_empty() {
         neighbors = in_line(&delaunay);
     }
+    // In `f64`: the difference of two `f32` may be beyond the largest one.
+    let wide = |p: &Point2<T>| p.map(Real::to_f64);
+    let sites: Vec<_> = points.iter().map(wide).collect();
+    let limits = [area.min(), area.max()].map(|p| wide(&p));
     let centers: Vec<_> = circles
         .iter()
-        .map(|corners| center(corners.map(|v| points[v as usize])))
+        .map(|corners| center(corners.map(|v| sites[v as usize])))
         .collect();
 
     // Corners of the cells, with the position of the cell.
     let mut corners: Vec<(u32, Point2<T>)> = Vec::new();
     for edge in &neighbors {
-        for_each_end(points, &centers, edge, area, |p| {
+        for_each_end(&sites, &centers, edge, limits, |p| {
+            let p = p.map(T::from_f64);
             corners.extend(edge.points.map(|v| (v, p)));
         });
     }
     for p in area.corners() {
-        let distance = |(_, q): &(u32, &Point2<T>)| q.distance_squared(p);
-        let nearest = (0..).zip(points).min_by(|a, b| {
-            let order = distance(a).partial_cmp(&distance(b));
-            order.unwrap_or(Ordering::Equal)
+        let nearest = (0..).zip(points).min_by(|(_, a), (_, b)| {
+            T::compare_distances(p.to_array(), a.to_array(), b.to_array())
         });
         corners.extend(nearest.map(|(v, _)| (v, p)));
     }
@@ -102,41 +104,31 @@ fn in_line<T: ExactPredicates>(delaunay: &Delaunay<T>) -> Vec<Neighbors> {
 }
 
 /// Quarter turn to the left.
-fn turned<T: Real>(v: Vector<T, 2>) -> Vector<T, 2> {
+fn turned(v: Vector<f64, 2>) -> Vector<f64, 2> {
     Vector::new([-v.y(), v.x()])
 }
 
 /// Largest coordinate of a vector, without its sign. Dividing by it avoids overflows.
-fn size<T: Real>(v: Vector<T, 2>) -> T {
+fn size(v: Vector<f64, 2>) -> f64 {
     v.x().abs().max(v.y().abs())
 }
 
-/// Center of the circle through three points, counterclockwise.
-fn center<T: Real>([a, b, c]: [Point2<T>; 3]) -> Point2<T> {
-    let (u, v) = (b - a, c - a);
-    let scale = size(u).max(size(v));
-    let (u, v) = (u / scale, v / scale);
-    let mut twice_area = turned(u).dot(v);
-    if twice_area <= T::zero() {
-        // Rounding hides that the corners are not quite on a line. The center is very far, and
-        // only its direction matters.
-        twice_area = T::EPSILON * T::EPSILON;
-    }
-    let offset = turned(u) * v.dot(v) - turned(v) * u.dot(u);
-    a + offset / (twice_area + twice_area) * scale
+/// Center of the circle through three points. Beyond 10³⁰⁰, only its direction matters.
+fn center(corners: [Point2<f64>; 3]) -> Point2<f64> {
+    let [a, b, c] = corners.map(Point2::to_array);
+    Point2::new(f64::circle_center(a, b, c)).map(|x| x.clamp(-1e300, 1e300))
 }
 
 /// Calls `f` with the ends of the side between two cells, limited to a box: where it ends
 /// inside the box, and where it crosses its sides.
-fn for_each_end<T: Real>(
-    points: &[Point2<T>],
-    centers: &[Point2<T>],
+fn for_each_end(
+    points: &[Point2<f64>],
+    centers: &[Point2<f64>],
     edge: &Neighbors,
-    area: &Aabb<T>,
-    mut f: impl FnMut(Point2<T>),
+    [min, max]: [Point2<f64>; 2],
+    mut f: impl FnMut(Point2<f64>),
 ) {
-    let (min, max) = (area.min(), area.max());
-    let is_in = |p: &Point2<T>| (0..2).all(|i| min[i] <= p[i] && p[i] <= max[i]);
+    let is_in = |p: &Point2<f64>| (0..2).all(|i| min[i] <= p[i] && p[i] <= max[i]);
     let ends = edge.circles.map(|c| c.map(|c| centers[c as usize]));
     let mut inside = 0;
     for p in ends.iter().flatten().filter(|p| is_in(p)) {
@@ -147,17 +139,16 @@ fn for_each_end<T: Real>(
         return;
     }
     let [a, b] = edge.points.map(|v| points[v as usize]);
-    let half = T::one() / (T::one() + T::one());
-    let middle = a + (b - a) * half;
+    let middle = a + (b - a) * 0.5;
     let direction = turned(b - a) / size(b - a);
     // Whether a point of the line is after the first end and before the second one.
-    let is_between = |p: Point2<T>| {
-        let is_after = |end: Point2<T>| (p - end).dot(direction) >= T::zero();
-        let is_before = |end: Point2<T>| (p - end).dot(direction) <= T::zero();
+    let is_between = |p: Point2<f64>| {
+        let is_after = |end: Point2<f64>| (p - end).dot(direction) >= 0.0;
+        let is_before = |end: Point2<f64>| (p - end).dot(direction) <= 0.0;
         ends[0].is_none_or(is_after) && ends[1].is_none_or(is_before)
     };
     for axis in 0..2 {
-        if direction[axis] == T::zero() {
+        if direction[axis].abs() <= 0.0 {
             continue;
         }
         let other = 1 - axis;

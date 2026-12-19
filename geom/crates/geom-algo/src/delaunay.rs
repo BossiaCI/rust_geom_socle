@@ -78,8 +78,7 @@ impl<T: ExactPredicates> Delaunay<T> {
     ///   [`incircle`](geom_core::num::incircle).
     /// - [`Error::TooManyPoints`] beyond about 700 million points.
     pub fn new(points: Vec<Point2<T>>) -> Result<Self, Error> {
-        let is_valid = |x: &T| x.is_in_domain(Predicate::Incircle);
-        if !points.iter().all(|p| p.as_array().iter().all(is_valid)) {
+        if !points.iter().all(is_in_domain) {
             return Err(Error::OutsideDomain);
         }
         let count = u32::try_from(points.len()).ok();
@@ -117,6 +116,9 @@ impl<T: ExactPredicates> Delaunay<T> {
     ///
     /// Edges must not cross: cut them first with
     /// [`split_at_intersections`](crate::split_at_intersections). They may overlap.
+    ///
+    /// If all points are on a line, there are no triangles, and so no [`edges`](Self::edges)
+    /// either: imposed ones are lost.
     ///
     /// # Errors
     ///
@@ -553,6 +555,11 @@ fn mesh<T: Scalar>(vertices: Vec<Point2<T>>, triangles: Vec<[u32; 3]>) -> Indexe
         .unwrap_or_else(|_| unreachable!("triangles only refer to the points"))
 }
 
+fn is_in_domain<T: ExactPredicates>(p: &Point2<T>) -> bool {
+    let is_valid = |x: &T| x.is_in_domain(Predicate::Incircle);
+    p.as_array().iter().all(is_valid)
+}
+
 /// Lists used by each insertion.
 #[derive(Default)]
 struct Work {
@@ -618,7 +625,8 @@ fn insertion_order<T: ExactPredicates>(points: &[Point2<T>], sorted: &[u32]) -> 
 ///
 /// - [`Error::OutsideDomain`] if a coordinate is NaN or outside the domain of
 ///   [`incircle`](geom_core::num::incircle).
-/// - [`Error::InvalidPolygon`] if sides cross. Other invalid polygons do not give an error.
+/// - [`Error::InvalidPolygon`] if sides cross elsewhere than at a vertex of the polygon. Other
+///   invalid polygons do not give an error: use [`Validate`](crate::Validate) first.
 /// - [`Error::TooManyPoints`] beyond about 700 million points.
 ///
 /// ```
@@ -635,6 +643,10 @@ pub fn triangulate_delaunay<T: ExactPredicates>(
     polygon: &Polygon<T>,
 ) -> Result<IndexedMesh<T>, Error> {
     let rings = || polygon.rings().iter().map(|ring| ring.points());
+    // Before any sort: NaN has no order.
+    if !rings().flatten().all(is_in_domain) {
+        return Err(Error::OutsideDomain);
+    }
     let mut points: Vec<_> = rings().flatten().copied().collect();
     points.sort_unstable_by(by_position);
     points.dedup();

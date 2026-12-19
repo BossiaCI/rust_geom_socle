@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Hierarchy of number types (ADR-002): `Scalar` ⊂ `Real` ⊂ `Float`.
 
+use core::cmp::Ordering;
 use core::fmt::Debug;
 use core::ops::{Add, Div, Mul, Neg, Sub};
 
@@ -42,6 +43,14 @@ pub trait Real: Scalar + Div<Output = Self> {
     /// Smallest positive number with full precision. Below it, results lose digits.
     const MIN_POSITIVE: Self;
 
+    /// Nearest representable value.
+    #[must_use]
+    fn from_f64(value: f64) -> Self;
+
+    /// Exact conversion.
+    #[must_use]
+    fn to_f64(self) -> f64;
+
     /// Absolute value.
     #[must_use]
     fn abs(self) -> Self;
@@ -78,6 +87,21 @@ pub trait Real: Scalar + Div<Output = Self> {
     /// coordinate is outside the [domain](crate::orient2d) of `orient2d`.
     #[must_use]
     fn line_crossing(a: [Self; 2], b: [Self; 2], c: [Self; 2], d: [Self; 2]) -> [Self; 2];
+
+    /// Center of the circle through three points.
+    ///
+    /// The error is a few ulps of the largest coordinate among `a` and the result, even if the
+    /// points are nearly on a line. The result may then be infinite. It has no meaning if they
+    /// are exactly on a line, or if a coordinate is outside the [domain](crate::incircle) of
+    /// `incircle`.
+    #[must_use]
+    fn circle_center(a: [Self; 2], b: [Self; 2], c: [Self; 2]) -> [Self; 2];
+
+    /// Compares the distances from `p` to `a` and from `p` to `b`: `Less` if `a` is closer.
+    ///
+    /// Exact if all coordinates are in the [domain](crate::orient2d) of `orient2d`.
+    #[must_use]
+    fn compare_distances(p: [Self; 2], a: [Self; 2], b: [Self; 2]) -> Ordering;
 }
 
 macro_rules! impl_real {
@@ -86,6 +110,17 @@ macro_rules! impl_real {
             const DEFAULT_RELATIVE_TOLERANCE: Self = $tolerance;
             const EPSILON: Self = $float::EPSILON;
             const MIN_POSITIVE: Self = $float::MIN_POSITIVE;
+
+            #[inline]
+            #[allow(clippy::cast_possible_truncation, trivial_numeric_casts)] // Rounds for f32.
+            fn from_f64(value: f64) -> Self {
+                value as $float
+            }
+
+            #[inline]
+            fn to_f64(self) -> f64 {
+                self.into()
+            }
 
             #[inline]
             fn abs(self) -> Self {
@@ -136,6 +171,16 @@ macro_rules! impl_real {
                 let points = [a, b, c, d].map(|p| p.map(f64::from));
                 crate::predicates::float::line_crossing(points).map(|x| x as $float)
             }
+
+            fn circle_center(a: [Self; 2], b: [Self; 2], c: [Self; 2]) -> [Self; 2] {
+                let points = [a, b, c].map(|p| p.map(f64::from));
+                crate::predicates::float::circle_center(points).map(Self::from_f64)
+            }
+
+            fn compare_distances(p: [Self; 2], a: [Self; 2], b: [Self; 2]) -> Ordering {
+                let [p, a, b] = [p, a, b].map(|p| p.map(f64::from));
+                crate::predicates::float::compare_distances(p, a, b)
+            }
         }
     };
 }
@@ -149,14 +194,6 @@ impl_real!(f64, u64, 1.0 / 1_099_511_627_776.0);
 #[allow(missing_docs)] // The functions have their usual mathematical meaning.
 pub trait Float: Real {
     const PI: Self;
-
-    /// Nearest representable value.
-    #[must_use]
-    fn from_f64(value: f64) -> Self;
-
-    /// Exact conversion.
-    #[must_use]
-    fn to_f64(self) -> f64;
 
     #[must_use]
     fn sqrt(self) -> Self;
@@ -193,19 +230,9 @@ pub trait Float: Real {
 
 #[cfg(any(feature = "std", feature = "libm"))]
 macro_rules! impl_float {
-    ($float:ident, $from_f64:expr, $($unary:ident)*) => {
+    ($float:ident, $($unary:ident)*) => {
         impl Float for $float {
             const PI: Self = core::$float::consts::PI;
-
-            #[inline]
-            fn from_f64(value: f64) -> Self {
-                $from_f64(value)
-            }
-
-            #[inline]
-            fn to_f64(self) -> f64 {
-                self.into()
-            }
 
             $(
                 #[inline]
@@ -233,15 +260,9 @@ macro_rules! impl_float {
 }
 
 #[cfg(any(feature = "std", feature = "libm"))]
-#[allow(clippy::cast_possible_truncation)] // Rounding to the nearest f32 is the purpose.
-const fn f64_to_f32(value: f64) -> f32 {
-    value as f32
-}
-
+impl_float!(f32, sqrt sin cos tan asin acos atan floor ceil round);
 #[cfg(any(feature = "std", feature = "libm"))]
-impl_float!(f32, f64_to_f32, sqrt sin cos tan asin acos atan floor ceil round);
-#[cfg(any(feature = "std", feature = "libm"))]
-impl_float!(f64, core::convert::identity, sqrt sin cos tan asin acos atan floor ceil round);
+impl_float!(f64, sqrt sin cos tan asin acos atan floor ceil round);
 
 /// Bounds of most floating-point algorithms, under one name (ADR-012).
 pub trait GeomFloat: Float + ExactPredicates {}

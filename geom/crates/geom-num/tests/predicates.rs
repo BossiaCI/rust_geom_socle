@@ -294,6 +294,79 @@ fn line_crossing_is_accurate_even_if_nearly_parallel() {
 }
 
 #[test]
+fn circle_center_is_accurate_even_if_nearly_flat() {
+    run_cases(|random| {
+        let [a, b] = [(); 2].map(|()| [random.unit(), random.unit()]);
+        let t = random.unit();
+        let c = [0, 1].map(|i| {
+            let x = a[i] + (b[i] - a[i]) * t;
+            random.nudge(x)
+        });
+        let p = f64::circle_center(a, b, c);
+        let size = [a, p]
+            .as_flattened()
+            .iter()
+            .fold(0.0, |m: f64, x| m.max(x.abs()));
+        let [ea, eb, ec, ep, error] = exact([a, b, c, p, [8.0 * f64::EPSILON * size, 0.0]]);
+        let (u, v) = (sub(&eb, &ea), sub(&ec, &ea));
+        let twice_area: BigInt = minor(&u, &v) * 2;
+        if sign(&twice_area).is_eq() {
+            return false;
+        }
+        let square = |w: &[BigInt; 2]| &w[0] * &w[0] + &w[1] * &w[1];
+        let offset = |i: usize| square(&u) * &v[i] - square(&v) * &u[i];
+        for (i, expected) in [offset(1), -offset(0)].into_iter().enumerate() {
+            let difference = (&ep[i] - &ea[i]) * &twice_area - expected;
+            assert!(difference.magnitude() <= (&error[0] * &twice_area).magnitude());
+        }
+        true
+    });
+}
+
+#[test]
+fn comparison_of_distances_is_exact() {
+    run_cases(|random| {
+        let [p, a] = [(); 2].map(|()| [random.unit(), random.unit()]);
+        // Another point on the same circle, up to rounding: a turn, or a symmetry.
+        let [x, y] = [a[0] - p[0], a[1] - p[1]];
+        let b = if random.unit() > 0.5 {
+            [p[0] + 0.6 * x - 0.8 * y, p[1] + 0.8 * x + 0.6 * y]
+        } else {
+            [p[0] - y, p[1] + x]
+        };
+        let b = b.map(|x| random.nudge(x));
+        let [ep, ea, eb] = exact([p, a, b]);
+        let square = |q: &[BigInt; 2]| {
+            let w = sub(q, &ep);
+            &w[0] * &w[0] + &w[1] * &w[1]
+        };
+        let expected = square(&ea).cmp(&square(&eb));
+        assert_eq!(
+            f64::compare_distances(p, a, b),
+            expected,
+            "{p:?} {a:?} {b:?}"
+        );
+        assert_eq!(f64::compare_distances(p, b, a), expected.reverse());
+        true
+    });
+    // At the limit of the domain, and beyond what f32 can subtract.
+    let m = 2_f64.powi(510);
+    assert_eq!(
+        f64::compare_distances([-m, -m], [m, m], [m, m.next_down()]),
+        Ordering::Greater
+    );
+    let far = f32::MAX;
+    assert_eq!(
+        f32::compare_distances([-far, 0.0], [far, 0.0], [0.0, 0.0]),
+        Ordering::Greater
+    );
+    assert_eq!(
+        f32::circle_center([-far, 0.0], [far, 0.0], [0.0, far]),
+        [0.0, 0.0]
+    );
+}
+
+#[test]
 fn orient3d_is_exact() {
     run_cases(|random| {
         let p = random.case(Predicate::Orient3d, Random::near_plane);
