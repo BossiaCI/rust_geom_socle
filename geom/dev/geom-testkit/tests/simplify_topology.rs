@@ -158,3 +158,20 @@ fn corners_wait() {
     let simple = map(1.0).simplify_topology(11.0).unwrap();
     assert_eq!(count(&simple.into()), 6);
 }
+
+/// The corner of a line is on the side of another one, which has no point there.
+#[test]
+fn contacts_stay() {
+    let line = |points: &[[f64; 2]]| {
+        LineString::new(points.iter().map(|p| Point::new(*p)).collect()).unwrap()
+    };
+    let roof = line(&[[0.0, 0.0], [0.5, 0.6], [1.0, 1.0], [2.0, 0.0]]);
+    let beam = line(&[[0.0, 1.0], [2.0, 1.0]]);
+    let map = GeometryCollection(vec![roof.into(), beam.clone().into()]);
+    let simple = map.simplify_topology(2.0).unwrap();
+    let expected = [line(&[[0.0, 0.0], [1.0, 1.0], [2.0, 0.0]]), beam];
+    assert_eq!(
+        simple,
+        GeometryCollection(expected.map(Geometry::from).to_vec())
+    );
+}

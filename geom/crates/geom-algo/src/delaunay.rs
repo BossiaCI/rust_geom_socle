@@ -317,30 +317,37 @@ impl<T: ExactPredicates> Delaunay<T> {
             return Ok(b);
         }
 
-        // The edge that leaves in this direction, or else the first one that is crossed.
-        let first = self.from[at(a)];
-        let mut h = first;
-        let mut crossed = loop {
+        // The edge that leaves in this direction, or else the first one that is crossed. Edges
+        // from a same vertex are often given in order around it: the search goes both ways, from
+        // the last one found.
+        let is_found = |h: u32| {
             let (u, opposite) = (self.end(h), self.next(h));
             let w = self.end(opposite);
-            if u != self.infinity() {
-                let turn = side(self, u);
-                if turn == Orientation::Collinear && is_ahead(&self.point(u)) {
-                    self.is_imposed[at(h / 2)] = true;
-                    // Edges from a same vertex are often given in order around it.
-                    self.from[at(a)] = h;
-                    return Ok(u);
-                }
-                if turn == Orientation::Clockwise
-                    && w != self.infinity()
-                    && side(self, w) == Orientation::CounterClockwise
-                {
-                    break opposite;
-                }
+            if u == self.infinity() {
+                return None;
             }
-            h = twin(self.next(opposite));
-            debug_assert!(h != first, "an edge always leaves towards another vertex");
+            match side(self, u) {
+                Orientation::Collinear => is_ahead(&self.point(u)).then_some(h),
+                Orientation::Clockwise => (w != self.infinity()
+                    && side(self, w) == Orientation::CounterClockwise)
+                    .then_some(opposite),
+                Orientation::CounterClockwise => None,
+            }
         };
+        let [mut left, mut right] = [self.from[at(a)]; 2];
+        let found = loop {
+            if let Some(h) = is_found(left).or_else(|| is_found(right)) {
+                break h;
+            }
+            left = twin(self.next(self.next(left)));
+            right = self.next(twin(right));
+        };
+        if self.start(found) == a {
+            self.is_imposed[at(found / 2)] = true;
+            self.from[at(a)] = found;
+            return Ok(self.end(found));
+        }
+        let mut crossed = found;
 
         // Edges crossed up to the next vertex, each from right to left.
         let mut queue = VecDeque::new();

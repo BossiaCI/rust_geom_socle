@@ -304,8 +304,9 @@ fn buffers_of_jts() {
     let folders = ["general", "misc", "robust", "failure"];
     let files: Vec<_> = folders.iter().flat_map(|name| jts::files(name)).collect();
     let files: Vec<&str> = files.iter().map(String::as_str).collect();
-    let (mut count, mut compared, mut failures) = (0, 0, Vec::new());
-    for name in ["buffer", "bufferMitredJoin"] {
+    let mut failures = Vec::new();
+    for (name, expected_count) in [("buffer", [152, 152]), ("bufferMitredJoin", [5, 5])] {
+        let (mut count, mut compared) = (0, 0);
         let mut style = BufferStyle::default();
         if name == "bufferMitredJoin" {
             style.join = Join::Miter { limit: 5.0 };
@@ -321,6 +322,11 @@ fn buffers_of_jts() {
                 println!("not read: {} {:?}", case.name, case.b);
                 continue;
             };
+            // With a distance in the second argument, the third one is the number of segments.
+            let mut style = style;
+            if let (Some(_), Some(quarter)) = (&case.b, &case.parameter) {
+                style.quarter_segments = quarter.trim().parse().unwrap();
+            }
             let buffer = a.buffer_with(distance, &style).unwrap();
             count += 1;
             assert_eq!(buffer.validate(), vec![], "{}", case.name);
@@ -333,18 +339,17 @@ fn buffers_of_jts() {
             // The largest distance between an arc and its segments, all along.
             let limit = 0.005 * distance.abs() * (expected.perimeter() + buffer.perimeter());
             compared += 1;
-            if difference > limit {
+            let is_wrongly_empty = buffer.0.is_empty() != expected.0.is_empty();
+            if difference > limit || is_wrongly_empty {
                 failures.push(format!(
                     "{} {name} {distance}: {} instead of {}, difference {difference}, limit {limit}\n  {:.200}",
                     case.name, buffer.area(), expected.area(), case.a
                 ));
             }
         }
+        println!("{name}: {count} cases, {compared} compared");
+        assert_eq!([count, compared], expected_count, "{name}");
     }
-    println!(
-        "{count} cases, {compared} compared, {} failures",
-        failures.len()
-    );
     failures.iter().for_each(|f| println!("{f}"));
     assert!(failures.is_empty());
 }
@@ -373,4 +378,123 @@ fn spiral() {
     let full = line.buffer(1.01).unwrap();
     assert_eq!((full.0.len(), full.0[0].holes().len()), (1, 0));
     assert!(full.area() > 1.9 * thin.area());
+}
+
+#[test]
+fn square_ends_with_short_sides() {
+    let line =
+        |x: &[f64]| LineString::new(x.iter().map(|x| Point::new([*x, 0.0])).collect()).unwrap();
+    let style = BufferStyle {
+        cap: Cap::Square,
+        ..BufferStyle::default()
+    };
+    for count in [4_u32, 5, 9, 40] {
+        let points: Vec<_> = (0..=count)
+            .map(|i| f64::from(i) / f64::from(count) / 8.0)
+            .collect();
+        let [fine, coarse] =
+            [line(&points), line(&[0.0, 0.125])].map(|line| line.buffer_with(1.0, &style).unwrap());
+        // Sides smaller than the segments of arcs are moved by 0.5% less.
+        let difference = fine.symmetric_difference(&coarse).unwrap().area();
+        let largest = if count < 40 {
+            1e-12
+        } else {
+            2.0 * 0.005 * 0.125
+        };
+        assert!(difference < largest, "{count}: {difference}");
+        assert_eq!(coarse.area(), 4.25);
+    }
+}
+
+/// Groups are looked for only where they are possible: this took a time in n².
+#[test]
+fn flat_ends_with_many_short_sides() {
+    let points = (0..=20_000).map(|i| Point::new([f64::from(i) / 160_000.0, 0.0]));
+    let style = BufferStyle {
+        cap: Cap::Flat,
+        ..BufferStyle::default()
+    };
+    let points: Vec<_> = points.collect();
+    let around = MultiPoint(points.iter().map(|_| points[0]).collect());
+    assert!(around.buffer_with(1.0, &style).unwrap().0.is_empty());
+    let line = LineString::new(points).unwrap();
+    assert!((line.buffer_with(1.0, &style).unwrap().area() - 0.25).abs() < 1e-9);
+}
+
+#[test]
+fn buffers_of_huge_numbers() {
+    let power = |n: i32| 2_f32.powi(n);
+    let line = |a: [f32; 2], b: [f32; 2]| LineString::new([a, b].map(Point::new).to_vec()).unwrap();
+    let flat = BufferStyle {
+        cap: Cap::Flat,
+        ..BufferStyle::default()
+    };
+    let m = power(127);
+    let strip = line([-m, 0.0], [m, 0.0]).buffer_with(1.0, &flat).unwrap();
+    let mut corners = strip.0[0].exterior().unwrap().points()[1..].to_vec();
+    corners.sort_by(|p, q| p.to_array().partial_cmp(&q.to_array()).unwrap());
+    let expected = [[-m, -1.0], [-m, 1.0], [m, -1.0], [m, 1.0]].map(Point::new);
+    assert_eq!(corners, expected);
+
+    let round = line([0.0, 0.0], [power(72), power(72)])
+        .buffer(power(70))
+        .unwrap();
+    let small = line([0.0, 0.0], [4.0, 4.0]).buffer(1.0).unwrap();
+    let count = |g: &MultiPolygon<f32>| g.0[0].exterior().unwrap().points().len();
+    assert_eq!((count(&round), count(&small)), (35, 35));
+}
+
+#[test]
+fn sharp_mitre() {
+    let tiny = 2_f64.powi(-30);
+    let points = [[0.0, 0.0], [1.0, 0.0], [0.0, tiny]].map(Point::new);
+    let line = LineString::new(points.to_vec()).unwrap();
+    let style = BufferStyle {
+        join: Join::Miter {
+            limit: f64::INFINITY,
+        },
+        cap: Cap::Flat,
+        ..BufferStyle::default()
+    };
+    let buffer = line.buffer_with(1.0, &style).unwrap();
+    let points = buffer.0.iter().flat_map(|g| g.exterior().unwrap().points());
+    let farthest = points
+        .copied()
+        .max_by(|p, q| p.x().total_cmp(&q.x()))
+        .unwrap();
+    assert!(
+        farthest.distance(Point::new([1.0 + 2.0 / tiny, -1.0])) < 10.0,
+        "{farthest:?}"
+    );
+    // A line that comes back has no such point.
+    let back = LineString::new(
+        [[0.0, 0.0], [1.0, 0.0], [0.0, 0.0]]
+            .map(Point::new)
+            .to_vec(),
+    );
+    let buffer = back.unwrap().buffer_with(1.0, &style).unwrap();
+    assert_eq!(buffer.area(), 2.0);
+}
+
+#[test]
+fn coordinates_that_are_refused() {
+    let points = [[0.0, 0.0], [f64::NAN, 0.0], [2.0, 0.0], [0.0, 0.0]].map(Point::new);
+    let line = Geometry::from(LineString::new(points.to_vec()).unwrap());
+    let ring = LinearRing::new(points.to_vec()).unwrap();
+    let polygon = Geometry::from(Polygon::new(ring, vec![]));
+    let point = Geometry::from(points[1]);
+    for geometry in [line, polygon, point] {
+        for join in [Join::Round, Join::Bevel, Join::Miter { limit: 5.0 }] {
+            let style = BufferStyle {
+                join,
+                ..BufferStyle::default()
+            };
+            for distance in [-1.0, 0.0, 1.0] {
+                assert_eq!(
+                    geometry.buffer_with(distance, &style),
+                    Err(Error::OutsideDomain)
+                );
+            }
+        }
+    }
 }

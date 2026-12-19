@@ -40,7 +40,7 @@ pub trait SimplifyTopology<T: Float + ExactPredicates>: Sized {
     /// triangle contains another point.
     ///
     /// - The result is made of points of the original. Ends of lines stay, and so do points
-    ///   where lines or sides separate.
+    ///   where lines or sides separate, or touch another side between its ends.
     /// - No more corner can be removed: simplifying again changes nothing.
     /// - A valid geometry stays valid. Nothing disappears: the smallest ring is a triangle.
     /// - Lines only cross where they did before.
@@ -242,6 +242,11 @@ impl<T: Float + ExactPredicates> Network<T> {
         geometry.for_each_path(&mut |path| network.add(path));
         geometry.for_each_path(&mut |path| {
             for side in path.points().windows(2) {
+                network.fix_contacts(side[0], side[1]);
+            }
+        });
+        geometry.for_each_path(&mut |path| {
+            for side in path.points().windows(2) {
                 network.add_side(network.index(&side[0]), network.index(&side[1]));
             }
         });
@@ -286,6 +291,18 @@ impl<T: Float + ExactPredicates> Network<T> {
             State::Corner(known) if known == [a, b] || known == [b, a] => State::Corner(known),
             _ => State::Fixed,
         };
+    }
+
+    /// Keeps the points that are on a side, between its ends: lines touch each other there.
+    fn fix_contacts(&mut self, a: Point2<T>, b: Point2<T>) {
+        let Some(window) = Aabb::from_points([a, b]) else {
+            return;
+        };
+        for &(p, i) in self.tree.query_aabb(window) {
+            if p != a && p != b && orient(a, b, p) == Orientation::Collinear {
+                self.states[i] = State::Fixed;
+            }
+        }
     }
 
     /// Remembers a side, if this is not already done by one of its ends.
