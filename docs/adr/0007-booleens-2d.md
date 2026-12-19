@@ -2,7 +2,7 @@
 
 > **Summary (EN)** — 2D boolean operations (union, intersection, difference, symmetric difference) use the Martínez–Rueda–Feito (2013) sweep algorithm on a planar graph, with exact predicates and an optional JTS-style `PrecisionModel` (floating or fixed grid with snap rounding). Weiler–Atherton and Greiner–Hormann are rejected because of degenerate cases.
 
-- **Statut** : proposé (2026-12-17), à accepter avant J6
+- **Statut** : accepté (2026-12-19)
 - **Concerne** : `geom-algo`, `geom-topo`
 
 ## Contexte

@@ -10,7 +10,7 @@
 | [0004](0004-no-std.md) | `no_std` dès le départ | accepté | — |
 | [0005](0005-coordonnees-sig.md) | Coordonnées SIG (Z et M) | accepté | — |
 | [0006](0006-tolerances.md) | Gestion des tolérances | accepté | — |
-| [0007](0007-booleens-2d.md) | Opérations booléennes 2D | proposé | J6 |
+| [0007](0007-booleens-2d.md) | Opérations booléennes 2D | accepté | — |
 | [0008](0008-polymorphisme.md) | Polymorphisme des géométries | accepté | — |
 | [0009](0009-erreurs.md) | Gestion des erreurs | accepté | — |
 | [0010](0010-licences-et-editions.md) | Licences, éditions, titulaire des droits | accepté | — |
